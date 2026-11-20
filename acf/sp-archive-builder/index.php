@@ -154,6 +154,7 @@ if (! defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/relationships.php';
+require_once __DIR__ . '/custom.php';
 require_once __DIR__ . '/editor.php';
 
 // ---------------------------------------------------------------------------
@@ -466,6 +467,10 @@ if (! function_exists('sp_archive_normalize_filters')) {
         $output  = [];
         foreach ($filters as $filter) {
             if (! is_array($filter)) { continue; }
+            if (($filter['type'] ?? '') === 'custom') {
+                $output = array_merge($output, sp_archive_normalize_custom_filters([$filter]));
+                continue;
+            }
             if (($filter['type'] ?? '') === 'relationship') {
                 $output = array_merge($output, sp_archive_normalize_relationship_filters([$filter]));
                 continue;
@@ -814,9 +819,11 @@ if (! function_exists('sp_archive_filter_values')) {
             $value = '';
             if (array_key_exists($query_arg, $source))      { $value = $source[$query_arg]; }
             elseif (array_key_exists($name, $source))       { $value = $source[$name]; }
-            $terms = ($filter['type'] ?? '') === 'relationship'
-                ? sp_archive_relationship_values($value, $filter)
-                : sp_archive_normalize_filter_terms($value);
+            $terms = ($filter['type'] ?? '') === 'custom'
+                ? sp_archive_relationship_values($value)
+                : (($filter['type'] ?? '') === 'relationship'
+                    ? sp_archive_relationship_values($value, $filter)
+                    : sp_archive_normalize_filter_terms($value));
             $output[$name]   = count($terms) > 1 ? $terms : ($terms[0] ?? '');
         }
         return $output;
@@ -851,9 +858,10 @@ if (! function_exists('sp_archive_filter_availability')) {
         foreach ($filters as $filter) {
             $name     = $filter['name'];
             $taxonomy = $filter['taxonomy'] ?? '';
+            $is_custom = ($filter['type'] ?? '') === 'custom';
             $is_relationship = ($filter['type'] ?? '') === 'relationship';
 
-            if (! $is_relationship && ! taxonomy_exists($taxonomy)) {
+            if (! $is_relationship && !$is_custom && ! taxonomy_exists($taxonomy)) {
                 continue;
             }
 
@@ -869,9 +877,9 @@ if (! function_exists('sp_archive_filter_availability')) {
                 $terms_args['slug'] = $include;
             }
 
-            $terms = $is_relationship
+            $terms = $is_custom ? array_keys(sp_archive_custom_items($filter)) : ($is_relationship
                 ? array_map('strval', array_keys(sp_archive_relationship_options($filter)))
-                : get_terms($terms_args);
+                : get_terms($terms_args));
 
             if (is_wp_error($terms) || empty($terms)) {
                 $output[$name] = ['all' => true];
@@ -947,7 +955,7 @@ if (! function_exists('sp_archive_query_args')) {
             $tax_query[] = ['taxonomy' => $taxonomy, 'field' => 'slug', 'terms' => $terms, 'operator' => 'IN'];
         }
         foreach ($filters as $filter) {
-            if (($filter['type'] ?? '') === 'relationship') { continue; }
+            if (in_array($filter['type'] ?? '', ['relationship', 'custom'], true)) { continue; }
             $terms = sp_archive_normalize_filter_terms($values[$filter['name']] ?? '');
             if (empty($terms)) { continue; }
             $tax_query[] = ['taxonomy' => $filter['taxonomy'], 'field' => $filter['field'], 'terms' => $terms, 'operator' => $filter['operator']];
@@ -967,6 +975,7 @@ if (! function_exists('sp_archive_query_args')) {
             ? array_values(array_unique(array_filter(array_map('absint', $args['post__in']))))
             : null;
         $post_ids = sp_archive_relationship_post_ids($filters, $values, $post_ids);
+        $post_ids = sp_archive_custom_post_ids($filters, $values, $post_ids);
         if (is_array($post_ids)) {
             $included_posts = $post_ids;
             $qa['post__in'] = $included_posts ?: [0];
@@ -993,7 +1002,7 @@ if (! function_exists('sp_archive_query_args')) {
             unset($qa['order']);
         }
 
-        return $qa;
+        return (array) apply_filters('sp_archive_query_args', $qa, $args);
     }
 }
 
@@ -1640,6 +1649,7 @@ function sp_archive_builder_defaults(): array
         'term_scope'      => [],
         'filters'         => [],
         'relationship_filters' => [],
+        'custom_filters' => [],
         'per_page'        => 9,
         'load_more_label' => 'Show More',
         'all_label'       => 'All',
@@ -1740,6 +1750,7 @@ function sp_archive_builder_normalize($value): array
 
     $value['filters'] = $filters;
     $value['relationship_filters'] = sp_archive_normalize_relationship_filters($value['relationship_filters'] ?? []);
+    $value['custom_filters'] = sp_archive_normalize_custom_filters($value['custom_filters'] ?? [], $value['post_type']);
 
     return $value;
 }
@@ -1798,7 +1809,7 @@ function sp_archive_builder_query_args($value, array $selected_terms = [], int $
     }
 
     if (! empty($config['filters_enabled']) && $selected_terms) {
-        $relationship_filters = $config['relationship_filters'];
+        $relationship_filters = array_merge($config['relationship_filters'], $config['custom_filters']);
         foreach ($relationship_filters as &$filter) {
             $filter['lang'] = sp_archive_current_language();
         }
@@ -1808,6 +1819,7 @@ function sp_archive_builder_query_args($value, array $selected_terms = [], int $
             sp_archive_filter_values($relationship_filters, $selected_terms),
             $args['post__in'] ?? null
         );
+        $related_ids = sp_archive_custom_post_ids($relationship_filters, sp_archive_filter_values($relationship_filters, $selected_terms), $related_ids);
         if (is_array($related_ids)) {
             $args['post__in'] = $related_ids ?: [0];
         }
@@ -3332,9 +3344,10 @@ if (! function_exists('sp_archive_render_filter')) {
     function sp_archive_render_filter(array $filter, array $current_filters, string $all_label = '', string $class = '', array $disabled_options = []): void
     {
         $taxonomy = $filter['taxonomy'] ?? '';
+        $is_custom = ($filter['type'] ?? '') === 'custom';
         $is_relationship = ($filter['type'] ?? '') === 'relationship';
 
-        if (! $is_relationship && (! $taxonomy || ! taxonomy_exists($taxonomy))) {
+        if (! $is_relationship && !$is_custom && (! $taxonomy || ! taxonomy_exists($taxonomy))) {
             return;
         }
 
@@ -3345,9 +3358,9 @@ if (! function_exists('sp_archive_render_filter')) {
         if ($is_relationship && ! empty($filter['all_label'])) {
             $all_label = $filter['all_label'];
         }
-        $options = $is_relationship
+        $options = $is_custom ? ['all' => $all_label] + sp_archive_custom_options($filter) : ($is_relationship
             ? ['all' => $all_label] + sp_archive_relationship_options($filter)
-            : sp_archive_filter_options($taxonomy, $all_label, $filter['terms'] ?? [], $filter['terms_mode'] ?? 'children');
+            : sp_archive_filter_options($taxonomy, $all_label, $filter['terms'] ?? [], $filter['terms_mode'] ?? 'children'));
         $name = $filter['name'] ?? $taxonomy;
         $raw_value = $current_filters[$name] ?? '';
         $value     = $raw_value !== '' ? $raw_value : 'all';
@@ -3587,12 +3600,18 @@ if (! function_exists('sp_archive_setup')) {
                 $query_args[] = $filter['query_arg'];
             }
         }
+        if (!empty($config['filters_enabled'])) {
+            foreach ($config['custom_filters'] as $filter) {
+                if (in_array($filter['name'], $query_args, true) || in_array($filter['query_arg'], $query_args, true) || in_array($filter['name'], $filter_names, true)) { continue; }
+                $archive_filters[] = $filter; $filter_names[] = $filter['name']; $query_args[] = $filter['name']; $query_args[] = $filter['query_arg'];
+            }
+        }
         if (!empty($config['filter_order']) && is_array($config['filter_order'])) {
             $filter_order = array_flip(array_values(array_filter($config['filter_order'], 'is_string')));
             usort($archive_filters, static fn(array $a, array $b): int => ($filter_order[$a['name']] ?? PHP_INT_MAX) <=> ($filter_order[$b['name']] ?? PHP_INT_MAX));
         }
         // Grouping is defined only for taxonomy filters.
-        if ($archive_filters && ($archive_filters[0]['type'] ?? '') === 'relationship') {
+        if ($archive_filters && in_array($archive_filters[0]['type'] ?? '', ['relationship', 'custom'], true)) {
             $config['group_on_all'] = 0;
         }
 

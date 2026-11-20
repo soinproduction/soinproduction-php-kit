@@ -556,3 +556,13 @@ Content restrictions (`term_scope`) always constrain the query, even if no corre
 Field Groups defines **Available content types** and **Available filters**; page editors see a toggle list with display controls, reorder arrows and expandable row settings. The source allow-list is stored as `editor_filter_sources[post_type]` (source IDs), with `editor_sources_configured => 1` to distinguish an explicit empty list from legacy defaults. Without this flag, all discovered sources remain available. Fixed `term_scope` restrictions remain independent of that visitor-filter allow-list. Technical request parameters are under the closed Advanced disclosure.
 
 The page editor uses the full available field width, with general settings, fixed content restrictions and visitor filters stacked in that order. Display types use compact single-choice buttons. Disabled filters keep their controls visible and retain their preferences. Filter settings expand in place; reorder controls and disclosures support the keyboard, and motion respects `prefers-reduced-motion`. Manual mode displays the selection order while preserving the automatic sort preference. These styles and behaviors are scoped to `editor_config`; existing non-editor builders retain their UI.
+
+### Application-defined filter sources
+
+Register trusted computed sources with `sp_archive_custom_filter_sources` (arguments: sources, archive post type). Each source is keyed by a stable URL-safe name and provides `label` and an `items` callback returning `slug => [label => string, ids => int[]]`. An optional `match(selectedSlugs, allFilterValues, matchedIds)` callback can narrow results for dependent facets; it cannot add IDs outside the selected items.
+
+Enable a source through `custom_filters` (`name`, `post_type`, `ui`, optional `label` / `query_arg`) or the page-level editor (`custom:source-name`). Providers are resolved server-side on each request; callbacks and item lists are never accepted from stored/browser configuration. Custom facets use the existing rendering, AJAX, counts, reset, pagination and manual-selection intersection. Unknown or malformed non-empty selections remain restrictive.
+
+`editor_scope_taxonomies[post_type]` may limit the taxonomy lists shown under permanent block scope. Existing selected taxonomy scopes remain visible even if omitted from that list, preserving their editability. Without this setting the editor keeps its previous behavior.
+
+The `sp_archive_query_args` filter receives the final WordPress query arguments and archive context. Applications may use it to select an alternate date field for sorting; the default query is unchanged.

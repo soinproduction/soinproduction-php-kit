@@ -4,6 +4,7 @@ declare(strict_types=1);
 define('ABSPATH', __DIR__ . '/');
 function add_action(...$args): void {}
 function add_filter(...$args): void {}
+function apply_filters(string $hook, $value, ...$args) { return $value; }
 function sanitize_key(string $value): string { return preg_replace('/[^a-z0-9_\-]/', '', strtolower($value)) ?? ''; }
 function sanitize_title(string $value): string { return sanitize_key($value); }
 function sanitize_text_field(string $value): string { return strip_tags($value); }

@@ -56,6 +56,10 @@ function sp_archive_editor_sources(array $field, string $post_type, bool $availa
             'definition' => $definition,
         ];
     }
+    foreach (sp_archive_custom_sources($post_type) as $name => $source) {
+        $sources['custom:' . $name] = ['kind' => 'custom', 'hierarchical' => false, 'label' => $source['label'] ?? $name,
+            'definition' => ['name' => $name, 'post_type' => $post_type, 'type' => 'custom']];
+    }
     if ($available_only && !empty($field['editor_sources_configured'])) {
         $allowed = (array) ($field['editor_filter_sources'][$post_type] ?? []);
         $sources = array_intersect_key($sources, array_flip(array_filter($allowed, 'is_string')));
@@ -85,9 +89,13 @@ function sp_archive_editor_config($value, array $field): array
         foreach ($config['relationship_filters'] as $filter) {
             $rows[] = ['source' => 'relationship:' . $filter['name']] + $filter;
         }
+        foreach ($config['custom_filters'] as $filter) {
+            $rows[] = ['source' => 'custom:' . $filter['name']] + $filter;
+        }
     }
     $config['filters'] = [];
     $config['relationship_filters'] = [];
+    $config['custom_filters'] = [];
     $config['filter_order'] = [];
     $config['editor_filters'] = [];
     $seen = [];
@@ -107,6 +115,8 @@ function sp_archive_editor_config($value, array $field): array
         if ($source['kind'] === 'taxonomy') {
             $definition['terms_mode'] = $mode;
             $config['filters'][] = $definition;
+        } elseif ($source['kind'] === 'custom') {
+            $config['custom_filters'][] = $definition;
         } else {
             $config['relationship_filters'][] = $definition;
         }
@@ -159,6 +169,8 @@ function sp_archive_editor_render(array $field, array $value, string $position):
             $sources[$type] = sp_archive_editor_sources($field, $type);
             foreach (sp_archive_editor_sources($field, $type, false) as $source) {
                 if ($source['kind'] !== 'taxonomy') { continue; }
+                $scope_allowed = $field['editor_scope_taxonomies'][$type] ?? null;
+                if (is_array($scope_allowed) && !in_array($source['definition']['taxonomy'], $scope_allowed, true) && empty($value['term_scope'][$source['definition']['taxonomy']])) { continue; }
                 $tax = $source['definition']['taxonomy'];
                 $taxonomies[$type][$tax] = ['label' => $source['label'], 'terms' => sp_archive_term_choices($tax, ['hide_empty' => false])];
             }
@@ -178,12 +190,12 @@ function sp_archive_editor_render(array $field, array $value, string $position):
     <div class="sp-archive-editor__settings" data-archive-editor-settings>
         <div class="sp-archive-editor__layout">
         <div class="sp-archive-editor__block">
-            <h4><?= esc_html__('Limit the list', 'acf') ?></h4>
+            <h4><?= esc_html__('Posts shown in this block', 'acf') ?></h4>
             <p class="description"><?= esc_html__('Choose categories or tags to limit which posts appear. Leave everything unchecked to show all. Visitors cannot change this selection.', 'acf') ?></p>
             <div data-archive-editor-scope></div>
         </div>
         <div class="sp-archive-editor__block">
-            <h4><?= esc_html__('Filters on website', 'acf') ?></h4>
+            <h4><?= esc_html__('Visitor filters', 'acf') ?></h4>
             <p class="description"><?= esc_html__('Switch on the filters visitors can use. Drag enabled rows or use the arrows to change their order.', 'acf') ?></p>
             <input type="hidden" name="<?= esc_attr($name) ?>[editor_filters]" value="">
             <div class="sp-archive-editor__table-head" aria-hidden="true">

@@ -17,7 +17,14 @@ function absint($value): int { return abs((int) $value); }
 function wp_unslash($value) { return $value; }
 function post_type_exists(string $postType): bool { return in_array($postType, ['post', 'case_study'], true); }
 function wp_parse_args($args, array $defaults = []): array { return array_merge($defaults, is_array($args) ? $args : []); }
-function apply_filters(string $hook, $value, ...$args) { return $hook === 'wpml_current_language' ? 'uk' : $value; }
+function apply_filters(string $hook, $value, ...$args) {
+    if ($hook === 'sp_archive_custom_filter_sources' && ($args[0] ?? '') === 'case_study') {
+        return ['stage' => ['label' => 'Stage', 'items' => static fn() => ['active' => ['label' => 'Active', 'ids' => [12, 34]], 'closed' => ['label' => 'Closed', 'ids' => [56]]]],
+            'region' => ['items' => static fn() => ['north' => ['label' => 'North', 'ids' => [34, 56]]], 'match' => static fn() => [34, 9999]]];
+    }
+    return $hook === 'wpml_current_language' ? 'uk' : $value;
+}
+function sanitize_text_field(string $value): string { return strip_tags($value); }
 
 require dirname(__DIR__) . '/acf/sp-archive-builder/index.php';
 
@@ -40,7 +47,20 @@ $emptyManualQuery = sp_archive_query_args([
     'post__in'  => [],
 ]);
 
+$custom = sp_archive_normalize_custom_filters([['name' => 'stage', 'type' => 'custom', 'post_type' => 'case_study'], ['name' => 'region', 'post_type' => 'case_study']]);
+$customArgs = static fn(array $values, ?array $ids = null) => sp_archive_query_args(['post_type' => 'case_study', 'filters' => $custom, 'filter_values' => $values, 'post__in' => $ids]);
 $checks = [
+    'custom provider options retain slugs' => sp_archive_custom_options($custom[0]) === ['active' => 'Active', 'closed' => 'Closed'],
+    'custom match callbacks cannot add unrelated IDs' => $customArgs(['region' => 'north'])['post__in'] === [34],
+    'malformed URL values do not become All' => sp_archive_filter_values($custom, ['stage' => [['bad']]])['stage'] === '__invalid__',
+    'custom values intersect across facets' => $customArgs(['stage' => 'active', 'region' => 'north'])['post__in'] === [34],
+    'custom values use OR within a facet' => $customArgs(['stage' => ['active', 'closed']])['post__in'] === [12, 34, 56],
+    'custom values preserve manual intersection order' => $customArgs(['stage' => 'active'], [34, 56, 12])['post__in'] === [34, 12],
+    'unknown custom values return no posts' => $customArgs(['stage' => 'unknown'])['post__in'] === [0],
+    'malformed custom values remain restrictive' => $customArgs(['stage' => [['bad']]])['post__in'] === [0],
+    'All custom values do not constrain the query' => !isset($customArgs(['stage' => 'all'])['post__in']),
+    'unregistered custom providers are rejected' => sp_archive_normalize_custom_filters([['name' => 'untrusted', 'post_type' => 'case_study', 'items' => 'phpinfo']]) === [],
+
     'all normalizes to unlimited'                => sp_archive_normalize_per_page('all') === -1,
     'minus one stays unlimited'                  => sp_archive_normalize_per_page(-1) === -1,
     'invalid per-page value uses fallback'       => sp_archive_normalize_per_page(0, 12) === 12,

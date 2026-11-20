@@ -159,8 +159,10 @@
             Object.keys(available).forEach(function (key) { if (!seen[key]) addRow(key, {enabled:0}); });
             var selectedScope = scopeByType[current] || {};
             Object.entries(taxonomies[current] || {}).forEach(function (item) {
-                var taxonomy = item[0], data = item[1], details = document.createElement('details'); details.className = 'sp-archive-editor__scope'; details.open = true;
-                var summary = document.createElement('summary'); summary.setAttribute('aria-expanded','true');
+                var taxonomy = item[0], data = item[1], details = document.createElement('details'); details.className = 'sp-archive-editor__scope';
+                var startOpen = (selectedScope[taxonomy] || []).length > 0 || Object.keys(data.terms || {}).length <= 12;
+                details.open = startOpen;
+                var summary = document.createElement('summary'); summary.setAttribute('aria-expanded', String(startOpen));
                 var arrow = document.createElement('span'); arrow.className = 'dashicons dashicons-arrow-down-alt2'; arrow.setAttribute('aria-hidden','true');
                 var caption = document.createElement('span'); caption.textContent = data.label;
                 var count = document.createElement('span'); count.dataset.scopeCount = '';
@@ -173,7 +175,7 @@
                 });
                 if (!terms.children.length) { var empty = document.createElement('p'); empty.className = 'description'; empty.textContent = t('No terms yet. Add terms to this post type first.'); terms.append(empty); }
                 terms.className = 'sp-archive-editor__choices';
-                var content = document.createElement('div'); content.className = 'sp-archive-editor__scope-panel'; content.append(terms); details.append(content);
+                var content = document.createElement('div'); content.className = 'sp-archive-editor__scope-panel'; content.hidden = !startOpen; content.inert = !startOpen; content.append(terms); details.append(content);
                 summary.addEventListener('click',function (event) {
                     event.preventDefault(); var open = summary.getAttribute('aria-expanded') !== 'true';
                     summary.setAttribute('aria-expanded',String(open)); details.open = true;
