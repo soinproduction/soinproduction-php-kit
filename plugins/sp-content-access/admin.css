@@ -1,0 +1,56 @@
+/* Scoped to the opt-in content access controls and their native Link dialog. */
+.sp-content-access-controls,.sp-link-access,.sp-access-picker { --sp-access-accent:var(--sp-acf-accent,#3858e9); --sp-access-text:var(--sp-acf-text,#27303d); --sp-access-muted:var(--sp-acf-text-2,#667085); --sp-access-line:var(--sp-acf-border,#d4d9e2); }
+.sp-content-access-controls { padding:20px; border-top:1px solid var(--sp-access-line); background:#fff; }
+.sp-access-fields { display:grid; grid-template-columns:236px minmax(220px,360px); align-items:start; gap:20px; }
+.sp-content-access-controls :is(.sp-access-mode,.sp-access-choice),.sp-link-access :is(.sp-access-mode,.sp-access-choice) { min-width:0; }
+.sp-content-access-controls .sp-access-caption,#wp-link .sp-link-access .sp-access-caption { display:block; width:auto; max-width:none; margin:0 0 7px; padding:0; text-align:start; font-size:12px; line-height:1.5; font-weight:600; color:var(--sp-access-muted); }
+.sp-access-segments { display:flex; gap:3px; padding:3px; border:1px solid #e0e5ee; border-radius:8px; background:#eef1f6; }
+.sp-access-segments button { flex:1; display:flex; align-items:center; justify-content:center; min-width:0; min-height:32px; margin:0; padding:5px 12px; border:0; border-radius:5px; background:transparent; color:var(--sp-access-muted); font:600 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; white-space:nowrap; cursor:pointer; box-shadow:none; }
+.sp-access-segments button[aria-pressed=true] { background:#fff; color:var(--sp-access-accent); box-shadow:0 1px 3px #10182814; }
+.sp-access-segments button:focus-visible { outline:2px solid var(--sp-access-accent); outline-offset:1px; }
+.sp-access-segments button:active { transform:translateY(1px); }
+.sp-access-picker { position:relative; min-width:0; }
+.sp-access-picker__trigger { display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; min-height:40px; margin:0; padding:9px 12px; border:1px solid #cbd2df; border-radius:7px; background:#fff; color:var(--sp-access-text); font:400 13px/20px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-align:start; box-shadow:none; cursor:pointer; }
+.sp-access-picker__trigger>span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-access-picker__arrow { flex:none; width:16px; height:16px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23667085' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat; }
+.sp-access-picker__trigger:hover { border-color:#9aa5b8; }
+.sp-access-picker__trigger:focus-visible { outline:2px solid var(--sp-access-accent); outline-offset:2px; }
+.sp-access-picker__trigger:disabled { cursor:default; opacity:.6; }
+.sp-access-picker .sp-access-picker__menu,#wp-link .sp-access-picker .sp-access-picker__menu { position:fixed; z-index:100200; inset:auto; width:100%; max-height:240px; overflow:auto; box-sizing:border-box; margin:0; padding:5px; border:1px solid #d4d9e2; border-radius:9px; background:#fff; box-shadow:0 8px 24px #10182818,0 2px 5px #10182808; list-style:none; }
+.sp-access-picker .sp-access-picker__menu [role=option] { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:36px; box-sizing:border-box; padding:8px 10px; margin:0; border:0; border-radius:5px; color:var(--sp-access-text); font:400 13px/20px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; outline:none; }
+.sp-access-picker .sp-access-picker__menu [role=option]:is(:hover,:focus) { background:#eef2ff; color:var(--sp-access-accent); }
+.sp-access-picker .sp-access-picker__menu [aria-selected=true] { color:var(--sp-access-accent); font-weight:600; }
+.sp-access-picker__menu [aria-selected=true]::after { content:'✓'; flex:none; font-size:14px; }
+.sp-access-picker__menu [aria-disabled=true] { opacity:.5; cursor:default; }
+.sp-content-access-controls .sp-access-help { margin:10px 0 0; color:var(--sp-access-muted); font-size:12px; line-height:1.5; }
+.sp-content-access-controls [hidden],.sp-link-access [hidden],#wp-link-wrap.sp-content-access-dialog [hidden] { display:none!important; }
+.sp-link-access { margin:18px 0 0; padding:18px 0; border-top:1px solid #d4d9e2; border-bottom:1px solid #d4d9e2; }
+.sp-link-access .sp-access-fields { grid-template-columns:minmax(0,190px) minmax(0,1fr); gap:16px; }
+.sp-link-access .sp-access-segments button { padding-inline:9px; }
+#wp-link-wrap.sp-content-access-dialog { width:min(560px,calc(100vw - 24px)); left:50%; top:50%; bottom:auto; height:min(760px,calc(100dvh - 32px)); margin:0; transform:translate(-50%,-50%); border:1px solid #d4d9e2; box-sizing:border-box; transition:none; }
+#wp-link-wrap.sp-content-access-dialog #link-modal-title { min-height:50px; box-sizing:border-box; padding:14px 48px 14px 20px; font-size:14px; line-height:21px; }
+#wp-link-wrap.sp-content-access-dialog #wp-link-close { width:48px; height:48px; }
+#wp-link-wrap.sp-content-access-dialog #link-selector { top:51px; bottom:62px; padding:0 20px; }
+#wp-link-wrap.sp-content-access-dialog #link-options { padding:20px 0 18px; }
+#wp-link-wrap.sp-content-access-dialog #wplink-enter-url { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }
+#wp-link-wrap.sp-content-access-dialog #link-options>div>label { display:block; margin:0 0 14px; }
+#wp-link-wrap.sp-content-access-dialog #link-options>div>label>span,#wp-link-wrap.sp-content-access-dialog .link-search-wrapper .search-label { display:block; width:auto; max-width:none; padding:0; margin:0 0 7px; text-align:start; color:#667085; font-size:12px; font-weight:600; line-height:18px; }
+#wp-link-wrap.sp-content-access-dialog :is(#wp-link-url,#wp-link-text,#wp-link-search) { display:block; box-sizing:border-box; width:100%; max-width:100%; min-height:40px; margin:0; padding:9px 12px; border:1px solid #cbd2df; border-radius:4px; background:#fff; color:#27303d; font-size:13px; line-height:20px; box-shadow:none; }
+#wp-link-wrap.sp-content-access-dialog :is(#wp-link-url,#wp-link-text,#wp-link-search):focus { outline:2px solid #3858e9; outline-offset:1px; }
+#wp-link-wrap.sp-content-access-dialog .link-target { padding:0; }
+#wp-link-wrap.sp-content-access-dialog #link-options>.link-target>label { display:flex; align-items:center; gap:8px; font-size:13px; }
+#wp-link-wrap.sp-content-access-dialog #link-options>.link-target>label>span { display:none; }
+#wp-link-wrap.sp-content-access-dialog #wp-link-target { flex:none; width:16px; height:16px; margin:0; }
+#wp-link-wrap.sp-content-access-dialog #wplink-link-existing-content { margin:0 0 12px; font-size:12px; color:#667085; }
+#wp-link-wrap.sp-content-access-dialog .link-search-wrapper { margin:0 0 12px; }
+#wp-link-wrap.sp-content-access-dialog .submitbox { box-sizing:border-box; min-height:62px; padding:14px 20px; background:#fafbfc; }
+@media(max-width:620px) {
+ .sp-access-fields,.sp-link-access .sp-access-fields { grid-template-columns:minmax(0,1fr); gap:14px; }
+ .sp-content-access-controls { padding:16px; }
+}
+@container (max-width:600px) { .sp-content-access-controls .sp-access-fields { grid-template-columns:minmax(0,1fr); gap:14px; } }
+
+/* Access remains inside the media outline, with one divider between sections. */
+:is(.sp-universal-media,.sp-universal-media-responsive):has(+.sp-content-access-controls) { border-bottom:0; }
+:is(.sp-universal-media,.sp-universal-media-responsive)+.sp-content-access-controls { border:1px solid var(--sp-access-line); }
+#wp-link-wrap.sp-content-access-dialog #wp-link #search-panel label span.search-label { display:block; width:auto; max-width:none; margin:0 0 7px; padding:0; text-align:start; color:#667085; font-size:12px; font-weight:600; line-height:18px; }

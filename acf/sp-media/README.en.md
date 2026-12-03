@@ -187,3 +187,63 @@ Renders a background media wrapper for image, video, or embed.
 ## Validation
 
 Uploaded library media must be image or video. Uploaded videos require a poster/cover image. Remote URLs must match the selected provider and produce a valid embed URL.
+
+
+## Optional aspect ratios and positioning
+
+These controls are opt-in. Existing field settings, values, normalized values and
+rendering remain unchanged when the new options are absent.
+
+```php
+->addField('media', 'sp_universal_media', [
+    'allow_aspect_ratio' => 1,
+    'aspect_ratios' => "1:1\n4:3\n3:2\n16:9\n3:4\n21:9 : Cinema",
+    'default_aspect_ratio' => 'default',
+    'allow_position' => 1,
+])
+```
+
+The ACF field editor exposes Enable aspect ratios, Aspect ratios, Default aspect
+ratio, and Enable positioning. The allowed list accepts one positive
+`width:height` (or `width/height`) per line, optionally followed by ` : Label`.
+Programmatic configuration also accepts an indexed list or an associative
+`ratio => label` array. Default is always available. Generic defaults are Default,
+1:1, 4:3, 3:2, 16:9 and 3:4. Section-dependent presets such as Half Height belong
+in the consuming theme's field configuration as a concrete numeric ratio.
+
+The page editor displays native radio buttons and a live cropped preview. Click
+or drag the focal point on the rule-of-thirds grid; arrow keys move by 1%, Shift
+by 10%, and Center resets to 50% / 50%. The same controls work with a video cover.
+No separate breakpoint selector is added for presentation: existing responsive
+media retain one shared presentation object on their root value.
+
+```php
+[
+    // Existing source, attachment_id, display, poster_id and playback keys...
+    'presentation' => [
+        'aspect_ratio' => '16:9', // 'default' preserves the caller's geometry.
+        'position_x' => 35,      // Clamped to 0–100.
+        'position_y' => 70,
+    ],
+]
+```
+
+`sp_get_universal_media()` exposes the normalized presentation only when provided.
+`display_universal_media()` applies it to inline images/videos/embeds, Fancybox
+previews and backgrounds. The full-size popup source stays unchanged. Explicit
+ratios add an opt-in frame; position alone contributes no layout box. Default
+centered settings add no wrapper. The module enqueues its scoped frontend CSS
+through the same Bootstrapper URL resolver as Background Media.
+
+A configured non-Default field default is applied by ACF formatting without a
+page save. Saving normalizes the new object; previously stored safe choices are
+retained if the allowed list is later edited or controls are disabled. Reset a
+stored ratio to Default before disabling controls when its effect should stop.
+
+
+## Optional form gate
+
+With the `sp-content-access` module enabled, set `allow_form_gate => 1` to add
+Access → Public / Form required and a modal selector. The stored `access` property
+is independent of playback and presentation settings; existing field keys and
+defaults are unchanged. See `plugins/sp-content-access/README.md`.

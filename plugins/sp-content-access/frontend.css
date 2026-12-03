@@ -1,0 +1,7 @@
+.sp-content-access-media { position: relative; min-height: 260px; aspect-ratio: 16/9; display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: #1d2327; color: #fff; }
+.sp-content-access-media__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .5; }
+.sp-content-access-media > button, .sp-content-access-media > p { position: relative; z-index: 1; }
+.sp-content-access-media [data-sp-access-status]:empty { display: none; }
+.sp-content-access-result { display: grid; gap: 16px; font-size: 16px; line-height: 1.5; }
+.sp-content-access-result:focus { outline: none; }
+.wpcf7 form[hidden] { display: none !important; }

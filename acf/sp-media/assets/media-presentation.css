@@ -1,0 +1,12 @@
+/* Opt-in only: legacy Universal Media markup and styling remain unchanged. */
+.sp-universal-media-frame{display:block;position:relative;width:100%;min-width:0;border-radius:inherit;--sp-media-x:50%;--sp-media-y:50%}
+.sp-universal-media-frame.sp-universal-media-frame--ratio{aspect-ratio:var(--sp-media-ratio)!important;height:auto}
+/* Position alone contributes no layout box: preserve the caller's original geometry. */
+.sp-universal-media-frame--position{display:contents;aspect-ratio:inherit}
+.sp-universal-media-frame--ratio>.universal-media,.sp-universal-media-frame--ratio .universal-media-responsive,.sp-universal-media-frame--ratio .universal-media-responsive__variant,.sp-universal-media-frame--ratio .universal-media__picture,.sp-universal-media-frame--ratio .universal-media__video-stage{height:100%;aspect-ratio:inherit!important;border-radius:inherit}
+.sp-universal-media-frame--ratio .universal-media__image,.sp-universal-media-frame--ratio .universal-media__video,.sp-universal-media-frame--ratio .universal-media__inline-poster{width:100%;height:100%}
+.sp-universal-media-frame .universal-media__image,.sp-universal-media-frame .universal-media__video,.sp-universal-media-frame .universal-media__inline-poster{object-fit:cover!important;object-position:var(--sp-media-x) var(--sp-media-y)!important}
+.sp-universal-media-frame .universal-media__embed{container-type:size;overflow:hidden}
+.sp-universal-media-frame--ratio .universal-media__embed{height:100%;aspect-ratio:inherit!important;position:relative}
+.sp-universal-media-frame .universal-media__embed iframe,.sp-universal-media-frame iframe.universal-media__background-item{position:absolute;width:max(100cqw,177.777778cqh)!important;height:max(100cqh,56.25cqw)!important;max-width:none;inset:auto!important;left:var(--sp-media-x)!important;top:var(--sp-media-y)!important;transform:translate(calc(-1 * var(--sp-media-x)),calc(-1 * var(--sp-media-y)))!important}
+.sp-universal-media-frame .universal-media--background{container-type:size}

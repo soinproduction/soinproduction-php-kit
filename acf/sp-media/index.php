@@ -26,6 +26,8 @@
         exit;
     }
 
+    require_once __DIR__ . '/presentation.php';
+
     if (! function_exists('sp_universal_media_provider_from_url')) {
         function sp_universal_media_provider_from_url(string $url): string
         {
@@ -255,7 +257,8 @@
                     return [];
                 }
 
-                return array_merge($variants['desktop'], [
+                $shared_presentation = isset($value['presentation']) ? ['presentation' => sp_universal_media_presentation($value['presentation'])] : [];
+                return array_merge($variants['desktop'], $shared_presentation, [
                         'responsive'  => true,
                         'breakpoints' => $variants,
                 ]);
@@ -269,6 +272,8 @@
                     'poster_id'  => absint($value['poster_id'] ?? 0),
                     'playback'   => sp_universal_media_settings($value),
             ];
+
+            if (isset($value['presentation'])) $shared['presentation'] = sp_universal_media_presentation($value['presentation']);
 
             if ($source === 'library') {
                 $attachment_id = absint($value['attachment_id'] ?? 0);
@@ -411,6 +416,21 @@
          */
         function display_universal_media($value, array $args = []): void
         {
+            if (function_exists('sp_content_access_media_gate') && sp_content_access_media_gate($value, $args)) return;
+
+            if (empty($args['_sp_presentation_wrapped']) && sp_universal_media_has_presentation($value)) {
+                if (sp_get_universal_media($value) === []) return;
+                $presentation = sp_universal_media_presentation($value['presentation']);
+                $has_ratio = $presentation['aspect_ratio'] !== 'default';
+                $style = '--sp-media-x:' . $presentation['position_x'] . '%;--sp-media-y:' . $presentation['position_y'] . '%;';
+                if ($has_ratio) $style .= '--sp-media-ratio:' . str_replace(':', ' / ', $presentation['aspect_ratio']) . ';';
+                echo '<div class="sp-universal-media-frame sp-universal-media-frame--' . ($has_ratio ? 'ratio' : 'position') . '" style="' . esc_attr($style) . '">';
+                $args['_sp_presentation_wrapped'] = true;
+                display_universal_media($value, $args);
+                echo '</div>';
+                return;
+            }
+
             if (sp_universal_media_is_responsive_value($value)) {
                 $variants = sp_universal_media_responsive_variants($value);
 
@@ -605,11 +625,18 @@
                         'sources'  => ['library', 'youtube', 'vimeo'],
                         'displays' => ['inline', 'fancybox', 'background'],
                         'responsive' => 0,
+                        'allow_form_gate' => 0,
+                        'allow_aspect_ratio' => 0,
+                        'aspect_ratios' => "1:1\n4:3\n3:2\n16:9\n3:4",
+                        'default_aspect_ratio' => 'default',
+                        'allow_position' => 0,
                 ];
             }
 
             public function render_field_settings($field)
             {
+                sp_universal_media_render_presentation_settings($field);
+                acf_render_field_setting($field, ['label' => __('Allow form gate', 'acf'), 'type' => 'true_false', 'name' => 'allow_form_gate', 'ui' => 1, 'default_value' => 0]);
                 acf_render_field_setting($field, [
                         'label'        => __('Allowed Sources', 'wardlaw'),
                         'instructions' => '',
@@ -652,6 +679,7 @@
 
                 if (! $responsive) {
                     $this->render_media_variant($field);
+                    if (function_exists('sp_content_access_render_media_controls')) sp_content_access_render_media_controls($field);
                     return;
                 }
 
@@ -662,7 +690,8 @@
                         : ['desktop' => $value];
                 $instance_id = wp_unique_id('sp-universal-media-responsive-');
                 ?>
-                <div class="sp-universal-media-responsive" data-sp-universal-media-breakpoints>
+                <div class="sp-universal-media-responsive" data-sp-universal-media-breakpoints data-sp-media-presentation-scope>
+                    <?php sp_universal_media_render_presentation_controls($field); ?>
                     <div class="sp-universal-media-responsive__tabs" role="tablist" aria-label="<?php esc_attr_e('Media breakpoint', 'wardlaw'); ?>">
                         <?php $tab_index = 0; ?>
                         <?php foreach ($definitions as $breakpoint => $definition) : ?>
@@ -682,6 +711,7 @@
                     <?php $panel_index = 0; ?>
                     <?php foreach ($definitions as $breakpoint => $definition) :
                         $variant_field = $field;
+                        $variant_field['_sp_presentation_child'] = true;
                         $variant_field['name'] = $field['name'] . '[' . $breakpoint . ']';
                         $variant_field['value'] = is_array($variants[$breakpoint] ?? null) ? $variants[$breakpoint] : [];
                         ?>
@@ -696,6 +726,7 @@
                     <?php endforeach; ?>
                 </div>
                 <?php
+                if (function_exists('sp_content_access_render_media_controls')) sp_content_access_render_media_controls($field);
             }
 
             private function render_media_variant($field): void
@@ -728,7 +759,7 @@
                 $has_displays  = count($displays) > 1;
                 $tabs_class    = $has_sources && $has_displays ? ' has-two-groups' : ' has-one-group';
                 ?>
-					<div class="sp-universal-media sp-admin-component sp-acf-component" data-sp-universal-media data-sp-admin-component="universal-media" data-sp-media-image-only="<?php echo $image_only ? 'true' : 'false'; ?>" aria-busy="false">
+					<div class="sp-universal-media sp-admin-component sp-acf-component" data-sp-universal-media<?php echo empty($field['_sp_presentation_child']) ? ' data-sp-media-presentation-scope' : ''; ?> data-sp-admin-component="universal-media" data-sp-media-image-only="<?php echo $image_only ? 'true' : 'false'; ?>" aria-busy="false">
 					<input type="hidden" name="<?php echo esc_attr($field['name']); ?>[source]" value="<?php echo esc_attr($source); ?>" data-sp-media-source>
 					<span class="screen-reader-text" data-sp-media-status aria-live="polite" aria-atomic="true"></span>
 
@@ -781,6 +812,8 @@
                     <?php else : ?>
                         <input type="hidden" name="<?php echo esc_attr($display_name); ?>" value="<?php echo esc_attr($display); ?>">
                     <?php endif; ?>
+
+                    <?php if (empty($field['_sp_presentation_child'])) sp_universal_media_render_presentation_controls($field); ?>
 
                     <div class="sp-universal-media__panel" data-sp-media-panel="library">
                         <input type="hidden" name="<?php echo esc_attr($field['name']); ?>[attachment_id]" value="<?php echo esc_attr((string) $attachment_id); ?>" data-sp-media-id>
@@ -865,6 +898,15 @@
                 <?php
             }
 
+            public function format_value($value, $post_id, $field)
+            {
+                if (is_array($value) && $value !== [] && !isset($value['presentation']) && !empty($field['allow_aspect_ratio'])) {
+                    $ratio = sp_universal_media_ratio($field['default_aspect_ratio'] ?? 'default');
+                    if ($ratio !== 'default') $value['presentation'] = sp_universal_media_presentation(['aspect_ratio' => $ratio]);
+                }
+                return $value;
+            }
+
             public function update_value($value, $post_id, $field)
             {
                 $value   = is_array($value) ? $value : [];
@@ -884,6 +926,8 @@
                         }
                     }
 
+                    if ($clean !== [] && isset($value['presentation'])) $clean['presentation'] = sp_universal_media_presentation($value['presentation']);
+                    if ($clean !== [] && isset($value['access']) && is_array($value['access'])) $clean['access'] = ['enabled' => !empty($value['access']['enabled']) ? 1 : 0, 'modal_id' => absint($value['access']['modal_id'] ?? 0)];
                     return $clean;
                 }
 
@@ -900,6 +944,10 @@
                         'playsinline' => ! empty($value['playsinline']) ? 1 : 0,
                         'custom_play' => ! empty($value['custom_play']) ? 1 : 0,
                 ];
+
+                if (isset($value['access']) && is_array($value['access'])) $options['access'] = ['enabled' => !empty($value['access']['enabled']) ? 1 : 0, 'modal_id' => absint($value['access']['modal_id'] ?? 0)];
+
+                if (isset($value['presentation'])) $options['presentation'] = sp_universal_media_presentation($value['presentation']);
 
                 if ($source === 'library') {
                     $attachment_id = absint($value['attachment_id'] ?? 0);
@@ -922,6 +970,8 @@
                 if ($valid !== true) {
                     return $valid;
                 }
+                if (is_array($value) && !empty($value['access']['enabled']) && (!absint($value['access']['modal_id'] ?? 0) || (function_exists('sp_content_access_modal') && !sp_content_access_modal(absint($value['access']['modal_id']))))) return __('Select a published form modal before enabling access.', 'acf');
+
 
                 $value  = is_array($value) ? $value : [];
 
