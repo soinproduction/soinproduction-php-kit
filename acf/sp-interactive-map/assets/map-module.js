@@ -28,6 +28,7 @@ onDomReady(() => {
     document.querySelectorAll('[data-map-zoom]').forEach(map => {
         const viewport = map.querySelector('[data-map-zoom-viewport]');
         const layer = map.querySelector('[data-map-zoom-layer]');
+        const markers = layer.querySelectorAll('[data-map-marker]');
         const controls = map.querySelector('[data-map-zoom-controls]');
         const plus = controls.querySelector('[data-map-zoom-in]');
         const minus = controls.querySelector('[data-map-zoom-out]');
@@ -38,6 +39,8 @@ onDomReady(() => {
             x = clamp(x, Math.max(0, (layer.clientWidth * scale - viewport.clientWidth) / 2));
             y = clamp(y, Math.max(0, (layer.clientHeight * scale - viewport.clientHeight) / 2));
             layer.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+            // Zoom their positions with the map, while keeping each marker's screen size.
+            markers.forEach(marker => { marker.style.scale = String(1 / scale); });
             const fade = Math.min(64, Math.min(viewport.clientWidth, viewport.clientHeight) * 0.08);
             viewport.style.setProperty('--map-edge-fade', `${fade * Math.min(1, (scale - 1) / 0.5)}px`);
             plus.disabled = targetScale >= 3;
