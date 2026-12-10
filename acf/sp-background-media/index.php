@@ -26,10 +26,10 @@
 	}
 
 	/**
-	 * Responsive variants are fixed semantically. Theme breakpoint helpers take
-	 * precedence; the filter and defaults keep the kit module portable.
+	 * Theme breakpoint helpers define defaults; explicit per-render numeric
+	 * boundaries take precedence without changing the saved responsive variants.
 	 */
-	function sp_background_media_breakpoint_config(): array {
+	function sp_background_media_breakpoint_config( array $overrides = [] ): array {
 		$breakpoints = apply_filters( 'sp_background_media_breakpoints', [
 			'mobile' => 576.0,
 			'tablet' => 1024.0,
@@ -41,6 +41,15 @@
 		$tablet = function_exists( 'sp_theme_breakpoint' )
 			? sp_theme_breakpoint( 'tablet' )
 			: sp_background_media_number( $breakpoints['tablet'] ?? 1024, $mobile + 0.02, 9999, 1024 );
+		if ( [] !== $overrides ) {
+			$mobile = sp_background_media_number( $overrides['mobile'] ?? $mobile, 1, 9998, (float) $mobile );
+			$tablet = sp_background_media_number(
+				$overrides['tablet'] ?? $tablet,
+				$mobile + 0.02,
+				9999,
+				max( (float) $tablet, $mobile + 0.02 )
+			);
+		}
 
 		return [
 			'desktop' => [
@@ -56,6 +65,30 @@
 				'max' => $mobile - 0.02,
 			],
 		];
+	}
+
+	/**
+	 * Scope responsive layers and focal points to one render configuration.
+	 * Values come only from the validated numeric breakpoint configuration.
+	 */
+	function sp_background_media_breakpoint_styles( array $config, string $scope ): string {
+		$selector = '.' . sanitize_html_class( $scope );
+		$format = static fn( float $value ): string => rtrim( rtrim( number_format( $value, 2, '.', '' ), '0' ), '.' );
+		$layer = static fn( string $variant ): string => $selector . '>.sp-background-media__variant--' . $variant;
+		$picture = static function ( string $variant ) use ( $selector ): string {
+			return $selector . '>.sp-background-media__picture{'
+				. '--sp-background-fit:var(--sp-background-' . $variant . '-fit);'
+				. '--sp-background-x:var(--sp-background-' . $variant . '-x);'
+				. '--sp-background-y:var(--sp-background-' . $variant . '-y)}';
+		};
+
+		return $selector . '>.sp-background-media__variant{display:none}'
+			. $layer( 'desktop' ) . '{display:block}' . $picture( 'desktop' )
+			. '@media(max-width:' . $format( (float) $config['tablet']['max'] ) . 'px){'
+			. $layer( 'desktop' ) . '{display:none}' . $layer( 'tablet' ) . '{display:block}' . $picture( 'tablet' ) . '}'
+			. '@media(max-width:' . $format( (float) $config['mobile']['max'] ) . 'px){'
+			. $layer( 'desktop' ) . '{display:none}' . $layer( 'tablet' ) . '{display:none}'
+			. $layer( 'mobile' ) . '{display:block}' . $picture( 'mobile' ) . '}';
 	}
 
 	/**
@@ -381,11 +414,13 @@
 			'loading'                => 'lazy',
 			'z_index'                => 0,
 			'respect_reduced_motion' => true,
+			'breakpoints'            => [],
 		] );
 		$classes = \SoinProduction\Kit\Html::classNames( $args['class'] );
 		$class   = trim( 'sp-background-media ' . $classes );
 		$loading = 'eager' === $args['loading'] ? 'eager' : 'lazy';
-		$breakpoint_config = sp_background_media_breakpoint_config();
+		$breakpoint_overrides = is_array( $args['breakpoints'] ) ? $args['breakpoints'] : [];
+		$breakpoint_config = sp_background_media_breakpoint_config( $breakpoint_overrides );
 		$style = '--sp-background-z-index:' . (int) $args['z_index'] . ';';
 		$image_breakpoints = [ 'desktop', 'tablet', 'mobile' ];
 		$all_images = [] !== $background['desktop'];
@@ -400,6 +435,12 @@
 					. '--sp-background-' . $breakpoint . '-x:' . $format_number( (float) $variant['position_x'] ) . '%;'
 					. '--sp-background-' . $breakpoint . '-y:' . $format_number( (float) $variant['position_y'] ) . '%;';
 			}
+		}
+
+		if ( [] !== $breakpoint_overrides ) {
+			$scope = 'sp-background-media--bp-' . substr( md5( serialize( $breakpoint_config ) ), 0, 12 );
+			$class .= ' ' . $scope;
+			echo '<style>' . sp_background_media_breakpoint_styles( $breakpoint_config, $scope ) . '</style>';
 		}
 
 		$class .= $args['respect_reduced_motion'] ? ' sp-background-media--respect-reduced-motion' : '';

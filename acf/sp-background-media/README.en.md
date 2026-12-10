@@ -28,6 +28,32 @@ When the theme exposes `sp_theme_breakpoint()`, breakpoints come from its config
 - Tablet: `>= mobile` and `< tablet`
 - Mobile: `< mobile`
 
+## Per-render breakpoints
+
+Pass numeric pixel boundaries through `breakpoints` when one component needs
+its own responsive media ranges:
+
+```php
+display_background_media( $background, [
+	'breakpoints' => [
+		'mobile' => 480,
+		'tablet' => 800,
+	],
+] );
+```
+
+`tablet` is the Desktop/Tablet boundary; `mobile` is the Tablet/Mobile boundary.
+Omitted keys keep the existing theme/filter defaults. Explicit values take
+precedence over `sp_theme_breakpoint()` for this render only. Values are
+validated and kept in ascending order. Resolve named theme breakpoints to
+numbers in application code before passing them to the renderer.
+
+The override applies to `<picture>` source queries, focal points, sizing and
+image/video layer visibility together. The renderer emits a scoped stylesheet
+for custom configurations so multiple configurations can coexist. Calls without
+this option keep their existing markup and behavior. ACF tabs, saved media,
+inheritance and the global breakpoint configuration are unchanged.
+
 ## Saved value
 
 ```php
