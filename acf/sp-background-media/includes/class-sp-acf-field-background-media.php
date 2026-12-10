@@ -12,6 +12,7 @@
 			$this->name     = 'sp_background_media';
 			$this->label    = __( 'Responsive Background', 'acf' );
 			$this->category = 'content';
+			add_action( 'acf/render_field/type=sp_background_breakpoints_setting', [ $this, 'render_breakpoint_setting' ] );
 			$this->defaults = [
 				'responsive'    => 1,
 				'allow_video'   => 1,
@@ -29,23 +30,18 @@
 				'default_value' => 1,
 			] );
 
-			$choices = [ '' => __( 'Theme default', 'acf' ) ];
-			foreach ( sp_background_media_breakpoint_options() as $name => $width ) {
-				if ( is_numeric( $width ) ) {
-					$choices[ $name ] = $name . ' (' . $width . ' px)';
-				}
-			}
-			foreach ( [ 'tablet' => __( 'Tablet starts below', 'acf' ), 'mobile' => __( 'Mobile starts below', 'acf' ) ] as $boundary => $label ) {
-				acf_render_field_setting( $field, [
-					'label' => $label,
-					'instructions' => __( 'Choose the theme breakpoint used by this responsive variant.', 'acf' ),
-					'name' => 'breakpoint_' . $boundary,
-					'type' => 'select',
-					'choices' => $choices,
-					'default_value' => '',
-					'conditional_logic' => [ [ [ 'field' => 'responsive', 'operator' => '==', 'value' => '1' ] ] ],
-				] );
-			}
+			$rows = sp_background_media_field_variants( array_merge( $field, [ 'responsive' => 1 ] ) );
+			$defaults = sp_background_media_default_variants();
+			acf_render_field_setting( $field, [
+				'label' => __( 'Breakpoints', 'acf' ),
+				'instructions' => __( 'Each breakpoint adds a separate media tab. Widths apply below the entered value; Desktop covers larger screens.', 'acf' ),
+				'name' => 'responsive_breakpoints_ui',
+				'type' => 'sp_background_breakpoints_setting',
+				'breakpoint_rows' => $rows,
+				'breakpoint_defaults' => $defaults,
+				'breakpoint_prefix' => $field['prefix'] ?? '',
+				'conditional_logic' => [ [ [ 'field' => 'responsive', 'operator' => '==', 'value' => '1' ] ] ],
+			] );
 
 			acf_render_field_setting( $field, [
 				'label'        => __( 'Video backgrounds', 'acf' ),
@@ -66,9 +62,19 @@
 			] );
 		}
 
+		public function render_breakpoint_setting( $setting ): void {
+			$rows = sp_background_media_variant_definitions( $setting['breakpoint_rows'] ?? [] );
+			$defaults = sp_background_media_variant_definitions( $setting['breakpoint_defaults'] ?? [] );
+			$field = [ 'prefix' => (string) ( $setting['breakpoint_prefix'] ?? '' ) ];
+			require __DIR__ . '/breakpoint-settings.php';
+		}
+
 		public function format_value( $value, $post_id, $field ) {
 			if ( is_array( $value ) ) {
-				unset( $value['__breakpoints'] );
+				unset( $value['__breakpoints'], $value['__variants'] );
+				if ( array_key_exists( 'responsive_breakpoints', $field ) ) {
+					$value['__variants'] = sp_background_media_field_variants( $field );
+				}
 				$breakpoints = sp_background_media_field_breakpoints( $field );
 				if ( [] !== $breakpoints ) {
 					$value['__breakpoints'] = $breakpoints;
@@ -82,12 +88,9 @@
 			$responsive    = ! array_key_exists( 'responsive', $field ) || ! empty( $field['responsive'] );
 			$allow_video   = ! array_key_exists( 'allow_video', $field ) || ! empty( $field['allow_video'] );
 			$allow_overlay = ! array_key_exists( 'allow_overlay', $field ) || ! empty( $field['allow_overlay'] );
-			$breakpoints   = $responsive ? [ 'desktop', 'tablet', 'mobile' ] : [ 'desktop' ];
-			$labels        = [
-				'desktop' => __( 'Desktop', 'acf' ),
-				'tablet'  => __( 'Tablet', 'acf' ),
-				'mobile'  => __( 'Mobile', 'acf' ),
-			];
+			$definitions = sp_background_media_field_variants( $field );
+			$breakpoints = array_merge( [ 'desktop' ], array_column( $definitions, 'key' ) );
+			$labels = [ 'desktop' => __( 'Desktop', 'acf' ) ] + array_column( $definitions, 'label', 'key' );
 			$this->palette = function_exists( 'color_palette_config' )
 				? array_keys( color_palette_config() )
 				: [ '#FFFFFF', '#111111' ];
@@ -105,7 +108,7 @@
 					data-sp-background-state>
 
 				<?php if ( $responsive ) : ?>
-					<div class="sp-background-field__tabs" role="tablist" aria-label="<?php esc_attr_e( 'Background breakpoint', 'acf' ); ?>">
+					<div class="sp-background-field__tabs"<?php if ( array_key_exists( 'responsive_breakpoints', $field ) ) : ?> data-sp-background-tabs-custom style="--sp-background-tab-count:<?php echo count( $breakpoints ); ?>"<?php endif; ?> role="tablist" aria-label="<?php esc_attr_e( 'Background breakpoint', 'acf' ); ?>">
 						<?php foreach ( $breakpoints as $index => $breakpoint ) : ?>
 							<button type="button"
 								class="sp-background-field__tab<?php echo 0 === $index ? ' is-active' : ''; ?>"
@@ -425,7 +428,13 @@
 		public function update_value( $value, $post_id, $field ) {
 			$value       = $this->submitted_value( $value );
 			$responsive  = ! array_key_exists( 'responsive', $field ) || ! empty( $field['responsive'] );
-			$breakpoints = $responsive ? [ 'desktop', 'tablet', 'mobile' ] : [ 'desktop' ];
+			$breakpoints = array_merge( [ 'desktop' ], array_column( sp_background_media_field_variants( $field ), 'key' ) );
+			foreach ( $value as $key => $variant ) {
+				if ( is_string( $key ) && $key === sanitize_key( $key ) && ! str_starts_with( $key, '__' ) && 'overlay' !== $key && is_array( $variant ) ) {
+					$breakpoints[] = $key;
+				}
+			}
+			$breakpoints = array_unique( $breakpoints );
 			$clean       = [];
 
 			foreach ( $breakpoints as $breakpoint ) {
@@ -482,11 +491,11 @@
 			$desktop_sources = sp_background_media_variant_source_ids( $value['desktop'] ?? [] );
 			$desktop_id = absint( $desktop_sources['attachment_id'] );
 			$responsive = ! array_key_exists( 'responsive', $field ) || ! empty( $field['responsive'] );
-			$breakpoints = $responsive ? [ 'desktop', 'tablet', 'mobile' ] : [ 'desktop' ];
+			$breakpoints = array_merge( [ 'desktop' ], array_column( sp_background_media_field_variants( $field ), 'key' ) );
 
 			if ( ! $desktop_id ) {
 				$has_responsive_media = false;
-				foreach ( [ 'tablet', 'mobile' ] as $breakpoint ) {
+				foreach ( array_slice( $breakpoints, 1 ) as $breakpoint ) {
 					$variant_sources = sp_background_media_variant_source_ids( $value[ $breakpoint ] ?? [] );
 					$has_responsive_media = $has_responsive_media || ! empty( $variant_sources['attachment_id'] );
 				}
@@ -530,6 +539,14 @@
 			}
 
 			return $valid;
+		}
+
+		public function field_group_admin_enqueue_scripts(): void {
+			$path = dirname( __DIR__ ) . '/assets/';
+			$uri = class_exists( \SoinProduction\Kit\Bootstrapper::class ) ? \SoinProduction\Kit\Bootstrapper::pathToUrl( $path ) : '';
+			if ( '' === $uri ) { return; }
+			wp_enqueue_script( 'sp-background-breakpoints', $uri . 'background-breakpoints.js', [ 'acf-field-group' ], (string) filemtime( $path . 'background-breakpoints.js' ), true );
+			wp_enqueue_style( 'sp-background-breakpoints', $uri . 'background-breakpoints.css', [], (string) filemtime( $path . 'background-breakpoints.css' ) );
 		}
 
 		public function input_admin_enqueue_scripts(): void {

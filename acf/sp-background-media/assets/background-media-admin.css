@@ -42,6 +42,11 @@
 	padding: 5px;
 }
 
+.sp-background-field__tabs[data-sp-background-tabs-custom] {
+	grid-template-columns: repeat(var(--sp-background-tab-count, 3), minmax(110px, 1fr));
+	overflow-x: auto;
+}
+
 .sp-background-field__tab {
 	appearance: none;
 	background: transparent;

@@ -87,6 +87,60 @@
 		return $result;
 	}
 
+	/** Defaults keep the historic storage keys and the host's existing boundaries. */
+	function sp_background_media_default_variants( array $field = [] ): array {
+		$config = sp_background_media_breakpoint_config( sp_background_media_field_breakpoints( $field ) );
+		return [
+			[ 'key' => 'tablet', 'label' => 'Tablet', 'below' => $config['desktop']['min'] ],
+			[ 'key' => 'mobile', 'label' => 'Mobile', 'below' => $config['tablet']['min'] ],
+		];
+	}
+
+	/** A stable key identifies saved media independently of its editable tab label. */
+	function sp_background_media_variant_definitions( mixed $rows ): array {
+		if ( is_string( $rows ) ) {
+			$rows = json_decode( $rows, true );
+		}
+		if ( ! is_array( $rows ) ) {
+			return [];
+		}
+		$result = [];
+		$widths = [];
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) ) { continue; }
+			$key = is_string( $row['key'] ?? null ) ? sanitize_key( $row['key'] ) : '';
+			$label = is_string( $row['label'] ?? null ) ? trim( strip_tags( $row['label'] ) ) : '';
+			$below = $row['below'] ?? null;
+			if ( '' === $key || 'desktop' === $key || 'overlay' === $key || str_starts_with( $key, '__' ) || '' === $label || ! is_numeric( $below ) ) { continue; }
+			$below = round( (float) $below, 2 );
+			if ( $below < 1 || $below > 9999 || isset( $result[ $key ] ) || isset( $widths[ (string) $below ] ) ) { continue; }
+			$result[ $key ] = [ 'key' => $key, 'label' => $label, 'below' => $below ];
+			$widths[ (string) $below ] = true;
+		}
+		usort( $result, static fn( array $a, array $b ): int => $b['below'] <=> $a['below'] );
+		return $result;
+	}
+
+	function sp_background_media_field_variants( array $field ): array {
+		if ( array_key_exists( 'responsive', $field ) && empty( $field['responsive'] ) ) { return []; }
+		return array_key_exists( 'responsive_breakpoints', $field )
+			? sp_background_media_variant_definitions( $field['responsive_breakpoints'] )
+			: sp_background_media_default_variants( $field );
+	}
+
+	function sp_background_media_dynamic_config( array $rows, array $overrides = [] ): array {
+		foreach ( $rows as &$row ) {
+			if ( isset( $overrides[ $row['key'] ] ) && is_numeric( $overrides[ $row['key'] ] ) ) { $row['below'] = $overrides[ $row['key'] ]; }
+		}
+		unset( $row );
+		$rows = sp_background_media_variant_definitions( $rows );
+		$config = [ 'desktop' => [ 'min' => $rows[0]['below'] ?? 0, 'max' => null ] ];
+		foreach ( $rows as $i => $row ) {
+			$config[ $row['key'] ] = [ 'min' => $rows[ $i + 1 ]['below'] ?? null, 'max' => $row['below'] - 0.02 ];
+		}
+		return $config;
+	}
+
 	/**
 	 * Scope responsive layers and focal points to one render configuration.
 	 * Values come only from the validated numeric breakpoint configuration.
@@ -102,13 +156,18 @@
 				. '--sp-background-y:var(--sp-background-' . $variant . '-y)}';
 		};
 
-		return $selector . '>.sp-background-media__variant{display:none}'
-			. $layer( 'desktop' ) . '{display:block}' . $picture( 'desktop' )
-			. '@media(max-width:' . $format( (float) $config['tablet']['max'] ) . 'px){'
-			. $layer( 'desktop' ) . '{display:none}' . $layer( 'tablet' ) . '{display:block}' . $picture( 'tablet' ) . '}'
-			. '@media(max-width:' . $format( (float) $config['mobile']['max'] ) . 'px){'
-			. $layer( 'desktop' ) . '{display:none}' . $layer( 'tablet' ) . '{display:none}'
-			. $layer( 'mobile' ) . '{display:block}' . $picture( 'mobile' ) . '}';
+		$css = $selector . '>.sp-background-media__variant{display:none}'
+			. $layer( 'desktop' ) . '{display:block}' . $picture( 'desktop' );
+		$previous = 'desktop';
+		foreach ( $config as $key => $range ) {
+			if ( 'desktop' === $key ) { continue; }
+			$css .= '@media(max-width:' . $format( (float) $range['max'] ) . 'px){'
+				. $layer( 'desktop' ) . '{display:none}'
+				. ( 'desktop' !== $previous ? $layer( $previous ) . '{display:none}' : '' )
+				. $layer( $key ) . '{display:block}' . $picture( $key ) . '}';
+			$previous = $key;
+		}
+		return $css;
 	}
 
 	/**
@@ -304,24 +363,19 @@
 		];
 
 		$desktop = sp_background_media_normalize_variant( $value['desktop'] ?? [] );
-		$tablet  = [];
-		$mobile  = [];
-
-		if ( [] !== $desktop ) {
-			$tablet = sp_background_media_normalize_variant( $value['tablet'] ?? [], $desktop );
-			$mobile = sp_background_media_normalize_variant( $value['mobile'] ?? [], $tablet ?: $desktop );
+		if ( [] === $desktop && empty( $overlay['enabled'] ) ) { return []; }
+		$keys = array_key_exists( '__variants', $value )
+			? array_column( sp_background_media_variant_definitions( $value['__variants'] ), 'key' )
+			: [ 'tablet', 'mobile' ];
+		$result = [ 'desktop' => $desktop ];
+		$previous = $desktop;
+		foreach ( $keys as $key ) {
+			$variant = [] !== $desktop ? sp_background_media_normalize_variant( $value[ $key ] ?? [], $previous ) : [];
+			$result[ $key ] = $variant ?: $previous;
+			$previous = $result[ $key ];
 		}
-
-		if ( [] === $desktop && empty( $overlay['enabled'] ) ) {
-			return [];
-		}
-
-		return [
-			'desktop' => $desktop,
-			'tablet'  => $tablet ?: $desktop,
-			'mobile'  => $mobile ?: ( $tablet ?: $desktop ),
-			'overlay' => $overlay,
-		];
+		$result['overlay'] = $overlay;
+		return $result;
 	}
 
 	/**
@@ -443,9 +497,12 @@
 			is_array( $value['__breakpoints'] ?? null ) ? $value['__breakpoints'] : [],
 			is_array( $args['breakpoints'] ) ? $args['breakpoints'] : []
 		);
-		$breakpoint_config = sp_background_media_breakpoint_config( $breakpoint_overrides );
+		$dynamic_variants = is_array( $value ) && array_key_exists( '__variants', $value );
+		$breakpoint_config = $dynamic_variants
+			? sp_background_media_dynamic_config( sp_background_media_variant_definitions( $value['__variants'] ), $breakpoint_overrides )
+			: sp_background_media_breakpoint_config( $breakpoint_overrides );
 		$style = '--sp-background-z-index:' . (int) $args['z_index'] . ';';
-		$image_breakpoints = [ 'desktop', 'tablet', 'mobile' ];
+		$image_breakpoints = array_keys( $breakpoint_config );
 		$all_images = [] !== $background['desktop'];
 		$format_number = static fn( float $number ): string => rtrim( rtrim( number_format( $number, 2, '.', '' ), '0' ), '.' );
 
@@ -460,7 +517,7 @@
 			}
 		}
 
-		if ( [] !== $breakpoint_overrides ) {
+		if ( $dynamic_variants || [] !== $breakpoint_overrides ) {
 			$scope = 'sp-background-media--bp-' . substr( md5( serialize( $breakpoint_config ) ), 0, 12 );
 			$class .= ' ' . $scope;
 			echo '<style>' . sp_background_media_breakpoint_styles( $breakpoint_config, $scope ) . '</style>';
@@ -473,7 +530,7 @@
 		if ( $all_images ) {
 			echo '<picture class="sp-background-media__picture">';
 
-			foreach ( [ 'mobile', 'tablet' ] as $breakpoint ) {
+			foreach ( array_reverse( array_slice( $image_breakpoints, 1 ) ) as $breakpoint ) {
 				$variant = $background[ $breakpoint ];
 				$srcset = wp_get_attachment_image_srcset( $variant['attachment_id'], 'full' );
 				$srcset = $srcset ?: wp_get_attachment_image_url( $variant['attachment_id'], 'full' );

@@ -1,0 +1,13 @@
+.sp-breakpoint-settings{max-width:720px}
+.sp-breakpoint-settings__table{border-collapse:collapse;background:#fff;width:100%;table-layout:fixed}
+.sp-breakpoint-settings__table th{font-weight:600;text-align:left}
+.sp-breakpoint-settings__table td,.sp-breakpoint-settings__table th{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #dcdcde}
+.sp-breakpoint-settings__table th:nth-child(2){width:150px}
+.sp-breakpoint-settings__table th:last-child{width:70px}
+.sp-breakpoint-settings__table input[type=text],.sp-breakpoint-settings__table input[type=number]{width:100%;min-width:0;box-sizing:border-box;margin:0;min-height:32px}
+.sp-breakpoint-settings__desktop{background:#f6f7f7}
+.sp-breakpoint-settings__desktop td:last-child{color:#646970}
+.sp-breakpoint-settings__actions{display:flex;gap:16px;align-items:center;margin:12px 0 8px}
+.sp-breakpoint-settings__error{color:#b32d2e}
+.sp-breakpoint-settings button:focus-visible{outline:2px solid #2271b1;outline-offset:3px}
+@media(max-width:600px){.sp-breakpoint-settings__table td,.sp-breakpoint-settings__table th{padding:8px}.sp-breakpoint-settings__table th:nth-child(2){width:100px}}

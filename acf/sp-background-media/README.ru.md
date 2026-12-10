@@ -42,14 +42,35 @@ image/video-слоёв. Для него выводятся локально ог
 вызовы сохраняют прежнюю разметку, defaults и поведение. Вкладки и сохранённые
 значения ACF не меняются.
 
-## ACF field breakpoint settings
+## Свои брейкпоинты в настройках ACF
 
-The field editor exposes `Tablet starts below` (`breakpoint_tablet`) and
-`Mobile starts below` (`breakpoint_mobile`). Theme default preserves existing
-behavior. Register named choices with `sp_background_media_breakpoint_options`,
-returning a map such as `['mobile' => 480, 'small-tablet' => 800, 'tablet' => 1100]`.
-The selected field definition is resolved when ACF formats its value, so ordinary
-`display_background_media(get_field('background'))` calls honor it automatically.
-Raw/unformatted ACF values require passing the resolved `breakpoints` explicitly.
-Explicit render arguments take precedence. Stored media values and field keys
-remain unchanged.
+В таблице **Breakpoints** можно добавлять, переименовывать и удалять вкладки,
+задавая для каждой числовой порог ширины. Desktop — постоянная базовая вкладка;
+Tablet и Mobile — дефолтные. **Restore defaults** восстанавливает дефолтные
+строки, сохраняя пользовательские вкладки. Порог исключительный: значение 800
+действует ниже 800 px, до следующего меньшего порога. Вкладки сортируются по ширине.
+Фронтенд использует те же определения для картинок, видео и точек фокуса.
+
+Настройка поля `responsive_breakpoints` принимает массив или JSON-массив:
+
+```php
+[
+    ['key' => 'tablet', 'label' => 'Tablet', 'below' => 1024],
+    ['key' => 'compact', 'label' => 'Small tablet', 'below' => 800],
+    ['key' => 'mobile', 'label' => 'Mobile', 'below' => 480],
+]
+```
+
+Ключ связан с сохранённым медиа и не меняется при переименовании вкладки.
+Ширины должны быть уникальными, положительными и не больше 9999 px. Рендерер
+пропускает некорректные строки. Явный пустой массив оставляет только Desktop.
+Отсутствие настройки сохраняет прежние Desktop/Tablet/Mobile и их значения.
+Старые `breakpoint_tablet` / `breakpoint_mobile` читаются для совместимости;
+новый интерфейс использует числовые строки вместо выбора названий из темы.
+
+Форматированное ACF-значение передаёт определения в служебном `__variants`;
+эти данные не записываются в контент. Обычный вызов
+`display_background_media(get_field('background'))` учитывает настройки поля.
+Для неформатированного значения определения нужно передать явно. Медиа удалённых
+или отключённых вкладок сохраняется при редактировании активных; восстановление
+того же ключа возвращает доступ к этому медиа.

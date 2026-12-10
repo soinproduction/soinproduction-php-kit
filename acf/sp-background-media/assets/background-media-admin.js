@@ -93,6 +93,10 @@
 
 	function fieldState($field) {
 		var state = {};
+		try { state = JSON.parse($field.find('[data-sp-background-state]').first().val() || '{}'); } catch (error) { state = {}; }
+		if (!state || typeof state !== 'object' || Array.isArray(state)) { state = {}; }
+		delete state.__breakpoints;
+		delete state.__variants;
 		$field.find('[data-sp-background-panel]').each(function () {
 			var $panel = $(this);
 			state[$panel.attr('data-sp-background-panel')] = {

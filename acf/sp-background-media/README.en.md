@@ -161,14 +161,34 @@ The helper intentionally evaluates the overlay color itself; opacity and the
 brightness of an underlying image cannot be represented by one deterministic
 HEX value.
 
-## ACF field breakpoint settings
+## Custom breakpoint tabs in ACF
 
-The field editor exposes `Tablet starts below` (`breakpoint_tablet`) and
-`Mobile starts below` (`breakpoint_mobile`). Theme default preserves existing
-behavior. Register named choices with `sp_background_media_breakpoint_options`,
-returning a map such as `['mobile' => 480, 'small-tablet' => 800, 'tablet' => 1100]`.
-The selected field definition is resolved when ACF formats its value, so ordinary
-`display_background_media(get_field('background'))` calls honor it automatically.
-Raw/unformatted ACF values require passing the resolved `breakpoints` explicitly.
-Explicit render arguments take precedence. Stored media values and field keys
-remain unchanged.
+The field editor's **Breakpoints** table lets editors add, rename, remove and
+set the numeric width of independent media tabs. Desktop is always the base;
+Tablet and Mobile are the defaults. **Restore defaults** restores the default
+rows without deleting custom tabs. Each threshold is exclusive: a tab set to
+800 applies below 800 px, until the next smaller breakpoint. Tabs sort by width.
+The frontend selects images/videos and focal points using the same definitions.
+
+The `responsive_breakpoints` field setting accepts an array (or JSON array):
+
+```php
+[
+    ['key' => 'tablet', 'label' => 'Tablet', 'below' => 1024],
+    ['key' => 'compact', 'label' => 'Small tablet', 'below' => 800],
+    ['key' => 'mobile', 'label' => 'Mobile', 'below' => 480],
+]
+```
+
+Keys identify saved media and must remain stable when labels change. Widths must
+be unique, positive and at most 9999 px. Invalid rows are ignored by the renderer.
+An explicit empty array selects Desktop only. An absent setting preserves legacy
+Desktop/Tablet/Mobile behavior and existing field keys, values and defaults.
+The prior `breakpoint_tablet` / `breakpoint_mobile` settings remain readable for
+compatibility, but the new editor uses numeric rows rather than theme selectors.
+
+ACF formatted values carry runtime definitions in `__variants`; this metadata is
+not saved in content. Ordinary `display_background_media(get_field('background'))`
+calls honor field settings automatically. Raw/unformatted values require explicit
+runtime definitions. Removed or disabled variants retain their stored media while
+editing active tabs; restoring the same key restores access to that media.
