@@ -78,3 +78,34 @@ Use the canonical field, not virtual category field names. It includes all links
 ### Verification
 
 `php tests/post-relationships.php` checks ordinary field registration without WordPress. Run integration checks with `wp eval-file tests/integration/post-relationships-taxonomy-wp.php` and `wp eval-file tests/integration/post-relationships-taxonomy-toggle-wp.php` in a test WordPress using the Leadership / News & Insights configuration above (at least two enabled categories). They create temporary drafts/a category and remove them in `finally`.
+
+
+## Posts and category pages in one picker (opt-in)
+
+```php
+// The application registers topic for both source and target post types.
+post_relationships([[
+    'post_types' => ['portfolio', 'expertise'],
+    'taxonomy_targets' => ['expertise' => [
+        'taxonomies' => ['topic'],
+        'term_group_label' => 'Category pages',
+        'term_item_label' => 'Category',
+        'post_group_label' => 'Posts',
+        'post_item_label' => 'Post',
+    ]],
+]]);
+```
+
+`taxonomy_targets` is disabled by default and is an alternative to `split_by_taxonomy` for the same target. Taxonomies must already be associated with both source and target types; invalid configurations fall back to the ordinary post picker. Taxonomy registration, public rendering and labels belong in application configuration.
+
+The canonical relationship field and key are retained, including numeric post IDs, `get_field()`, programmatic `update_field()` and reverse post links. A virtual `__targets` field shows posts and typed `term:<taxonomy>:<id>` references using ACF's native search, keyboard, selection and sorting behavior. Terms are stored as native WordPress object/term assignments. A hidden per-field order key preserves the interleaved selection order. No proxy posts or duplicate relationship arrays are created. The registration does not implicitly assign a category's child posts.
+
+```php
+$objects = sp_relationship_targets('linked_expertise', $portfolio_id); // WP_Post|WP_Term, in picker order; published posts only.
+$result = sp_update_relationship_targets('linked_expertise', [$expertise_id, 'term:topic:12'], $portfolio_id);
+// true or WP_Error. Edit-post and assign-terms capabilities are required.
+```
+
+The explicit write API validates every target before writes and keeps unrelated taxonomies unchanged. Invalid IDs/namespaces and unauthorized operations leave the selection intact. The virtual ACF field stores no separate relation value. Direct updates of the canonical numeric field remain post-only and preserve assigned categories; its subsequent read reconciles the mixed order against current authoritative values. Frontend consumers must use the combined reader when category objects are wanted.
+
+`wp --skip-themes eval-file tests/integration/post-relationships-targets-wp.php` tests registration, persistence, normal ACF form saves, ordering, reverse post synchronization, validation, capabilities, mixed archive filters, legacy URLs and clearing. It creates its own temporary post types/terms/records and cleans up records/terms in `finally`; no project fixture assumptions are used.

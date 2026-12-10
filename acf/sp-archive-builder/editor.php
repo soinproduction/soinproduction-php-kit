@@ -26,7 +26,7 @@ function sp_archive_editor_relationships(array $field, string $post_type): array
                 $object = get_post_type_object($pair['post_type']);
                 if (!$object) { continue; }
                 $candidate = sp_archive_normalize_relationship_filters([
-                    $pair['field'] => ['post_type' => $pair['post_type'], 'reverse_field' => $pair['reverse_field'], 'label' => $object->labels->name, 'ui' => 'checkbox'],
+                    $pair['field'] => ['post_type' => $pair['post_type'], 'reverse_field' => $pair['reverse_field'], 'taxonomies' => $pair['taxonomies'] ?? [], 'related_post_type' => $post_type, 'label' => $object->labels->name, 'ui' => 'checkbox'],
                 ]);
                 if (!$candidate) { continue; }
                 $seen[$identity] = true;

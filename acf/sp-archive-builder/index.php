@@ -886,7 +886,7 @@ if (! function_exists('sp_archive_filter_availability')) {
                 continue;
             }
 
-            $current_terms = sp_archive_normalize_filter_terms($values[$name] ?? '');
+            $current_terms = $is_relationship ? sp_archive_relationship_values($values[$name] ?? '', $filter) : sp_archive_normalize_filter_terms($values[$name] ?? '');
             $requires_all_terms = ! $is_relationship
                 && ($filter['operator'] ?? 'IN') === 'AND'
                 && in_array($filter['ui'], ['checkbox', 'multiselect'], true);
@@ -894,7 +894,7 @@ if (! function_exists('sp_archive_filter_availability')) {
             $output[$name] = ['all' => true];
 
             foreach ($terms as $slug) {
-                $slug = sanitize_title((string) $slug);
+                $slug = $is_relationship ? (string) $slug : sanitize_title((string) $slug);
 
                 if ($slug === '') {
                     continue;

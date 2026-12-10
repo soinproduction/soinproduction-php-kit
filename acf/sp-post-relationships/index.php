@@ -3,6 +3,8 @@
 		exit;
 	}
 
+	require_once __DIR__ . '/taxonomy-targets.php';
+
 	/*
 	 * Project configuration:
 	 * post_relationships([
@@ -350,14 +352,18 @@
 						],
 					];
 
-					require_once __DIR__ . '/taxonomy-fields.php';
-					$fields = array_merge( $fields, _pr_taxonomy_fields(
-						$relationship_field,
-						$post_type,
-						(string) ( $cfg['split_by_taxonomy'][ $other_type ] ?? '' ),
-						( $cfg['show_taxonomies'] ?? null ) === false ? false : ( $cfg['show_taxonomies'][ $other_type ] ?? [] ),
-						(bool) ( $cfg['show_uncategorized'][ $other_type ] ?? true )
-					) );
+					if (!empty($cfg['taxonomy_targets'][$other_type])) {
+						$fields = array_merge($fields, _pr_target_fields($relationship_field, $post_type, (array) $cfg['taxonomy_targets'][$other_type]));
+					} else {
+						require_once __DIR__ . '/taxonomy-fields.php';
+						$fields = array_merge( $fields, _pr_taxonomy_fields(
+							$relationship_field,
+							$post_type,
+							(string) ( $cfg['split_by_taxonomy'][ $other_type ] ?? '' ),
+							( $cfg['show_taxonomies'] ?? null ) === false ? false : ( $cfg['show_taxonomies'][ $other_type ] ?? [] ),
+							(bool) ( $cfg['show_uncategorized'][ $other_type ] ?? true )
+						) );
+					}
 
 					$columns[ $field ] = $label;
 
@@ -414,8 +420,21 @@
 					if ( ! isset( $columns[ $column ] ) ) {
 						return;
 					}
-					$ids = _pr_normalize_ids( get_post_meta( $post_id, $column, true ) );
-					echo _pr_admin_rel_links( $ids );
+					$base = _pr_target_config($column, (int) $post_id);
+					if ($base) {
+					    $links = [];
+					    foreach (_pr_target_values($base, (int) $post_id) as $token) {
+							$object = _pr_target_object($token, $base);
+							if (!$object) { continue; }
+					        $url = $object instanceof WP_Term ? get_edit_term_link($object->term_id, $object->taxonomy) : get_edit_post_link($object->ID);
+					        $label = $object instanceof WP_Post && !current_user_can('read_post', $object->ID) ? __('Unavailable post', 'ACF Fields') : _pr_target_text($object, $base);
+							$links[] = $url ? '<a href="'.esc_url($url).'">'.esc_html($label).'</a>' : esc_html($label);
+					    }
+					    echo $links ? implode(', ', $links) : '—';
+					} else {
+					    $ids = _pr_normalize_ids(get_post_meta($post_id, $column, true));
+					    echo _pr_admin_rel_links($ids);
+					}
 				}, 10, 2 );
 			}
 		}

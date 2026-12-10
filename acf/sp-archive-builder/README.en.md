@@ -566,3 +566,8 @@ Enable a source through `custom_filters` (`name`, `post_type`, `ui`, optional `l
 `editor_scope_taxonomies[post_type]` may limit the taxonomy lists shown under permanent block scope. Existing selected taxonomy scopes remain visible even if omitted from that list, preserving their editability. Without this setting the editor keeps its previous behavior.
 
 The `sp_archive_query_args` filter receives the final WordPress query arguments and archive context. Applications may use it to select an alternate date field for sorting; the default query is unchanged.
+
+
+## Category pages in relationship facets
+
+A server-defined relationship filter may opt into `taxonomies => ['topic']` and `related_post_type => 'portfolio'`. These taxonomies must belong to the source `post_type`. Category options use distinct `term:<taxonomy>:<id>` URL values and resolve direct native object/term assignments, narrowed to `related_post_type` when configured. Existing post slugs and legacy numeric post IDs keep their meaning; category IDs are never interpreted as post IDs. OR/AND facet behavior, manual ordering, SQL paging and unknown-value restrictions are unchanged. Pair metadata from the mixed Post Relationships editor carries these options into editor discovery; applications using explicit aliases should include them in their server-side definitions.

@@ -34,6 +34,12 @@ function sp_archive_normalize_relationship_filters($filters): array
             'all_label'     => sanitize_text_field((string) ($filter['all_label'] ?? '')),
             'lang'          => sanitize_key((string) ($filter['lang'] ?? '')),
         ];
+        $taxonomies = array_values(array_unique(array_filter((array) ($filter['taxonomies'] ?? []), static fn($name) => is_string($name) && taxonomy_exists($name) && is_object_in_taxonomy($post_type, $name))));
+        if ($taxonomies) {
+            $output[$name]['taxonomies'] = $taxonomies;
+            $related_type = (string) ($filter['related_post_type'] ?? '');
+            $output[$name]['related_post_type'] = post_type_exists($related_type) ? $related_type : '';
+        }
     }
     return array_values($output);
 }
@@ -45,7 +51,7 @@ function sp_archive_relationship_sources(array $filter): array
     $post_type = $filter['post_type'];
     $language = $filter['lang'] ?? '';
     $alt_title = sanitize_key((string) ($filter['alt_title'] ?? 'short_title'));
-    $key = $post_type . ':' . $language . ':' . $alt_title;
+    $key = $post_type . ':' . $language . ':' . $alt_title . ':' . md5(serialize([$filter['taxonomies'] ?? [], $filter['related_post_type'] ?? '']));
     if (isset($cache[$key])) {
         return $cache[$key];
     }
@@ -70,6 +76,17 @@ function sp_archive_relationship_sources(array $filter): array
             'label' => $alternate_title !== '' ? $alternate_title : get_the_title($post),
         ];
     }
+    $taxonomies = (array) ($filter['taxonomies'] ?? []);
+    if ($taxonomies) {
+        $term_args = ['taxonomy'=>$taxonomies, 'hide_empty'=>false, 'orderby'=>'name'];
+        if ($language !== '') { $term_args['lang'] = $language; }
+        $terms = get_terms($term_args);
+        if (!is_wp_error($terms)) {
+            foreach ($terms as $term) {
+                $options['term:'.$term->taxonomy.':'.$term->term_id] = ['id'=>(int) $term->term_id, 'label'=>$term->name, 'kind'=>'term', 'taxonomy'=>$term->taxonomy];
+            }
+        }
+    }
     return $cache[$key] = $options;
 }
 
@@ -86,13 +103,14 @@ function sp_archive_relationship_values($value, ?array $filter = null): array
     $sources = $filter !== null ? sp_archive_relationship_sources($filter) : [];
     $legacy_ids = [];
     foreach ($sources as $slug => $source) {
-        $legacy_ids[(string) $source['id']] = (string) $slug;
+        if (($source['kind'] ?? '') !== 'term') { $legacy_ids[(string) $source['id']] = (string) $slug; }
     }
     foreach ($values as $item) {
         if ($item === null || $item === '' || $item === 'all') { continue; }
         $item = is_string($item) || is_int($item) ? trim((string) $item) : '__invalid__';
         if ($item === '' || $item === 'all') { continue; }
-        if ($item === '__invalid__' || sanitize_title($item) !== $item) {
+        $term_reference = preg_match('/^term:[a-z0-9_\-]+:[1-9][0-9]*$/D', $item) && isset($sources[$item]) && ($sources[$item]['kind'] ?? '') === 'term';
+        if ($item === '__invalid__' || (!$term_reference && sanitize_title($item) !== $item)) {
             $output[] = '__invalid__';
             continue;
         }
@@ -119,7 +137,16 @@ function sp_archive_relationship_post_ids(array $filters, array $values, ?array 
             if (! array_key_exists($slug, $sources)) {
                 continue;
             }
-            $related = get_post_meta($sources[$slug]['id'], $filter['reverse_field'], true);
+            $source = $sources[$slug];
+            if (($source['kind'] ?? '') === 'term') {
+                $related = get_objects_in_term($source['id'], $source['taxonomy']);
+                if (is_wp_error($related)) { $related = []; }
+                if (!empty($filter['related_post_type'])) {
+                    $related = array_filter($related, static fn($id) => get_post_type((int) $id) === $filter['related_post_type']);
+                }
+            } else {
+                $related = get_post_meta($source['id'], $filter['reverse_field'], true);
+            }
             if (is_array($related)) {
                 $matched = array_merge($matched, array_filter(array_map('absint', $related)));
             }

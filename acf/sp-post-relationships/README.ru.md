@@ -78,3 +78,27 @@ $news_ids = get_field('linked_news_insights', $leader_id) ?: [];
 ### Проверки
 
 `php tests/post-relationships.php` проверяет регистрацию обычных полей без WordPress. Интеграционные проверки запускаются через `wp eval-file tests/integration/post-relationships-taxonomy-wp.php` и `wp eval-file tests/integration/post-relationships-taxonomy-toggle-wp.php` в тестовом WordPress с конфигурацией Leadership / News & Insights из примера (минимум две включённые категории). Они создают временные черновики/категорию и удаляют их в `finally`.
+
+
+### Посты и страницы категорий в одном поле (opt-in)
+
+```php
+post_relationships([[
+    'post_types' => ['portfolio', 'expertise'],
+    'taxonomy_targets' => ['expertise' => [
+        'taxonomies' => ['topic'],
+        'term_group_label' => 'Category pages',
+        'term_item_label' => 'Category',
+        'post_group_label' => 'Posts',
+        'post_item_label' => 'Post',
+    ]],
+]]);
+```
+
+Приложение заранее регистрирует `topic` для обоих типов. По умолчанию настройка выключена; для одного target это альтернатива `split_by_taxonomy`. Неизвестная или неподключённая таксономия оставляет обычное поле постов. Названия, регистрация таксономий и проектный вывод задаются приложением.
+
+Исходные field key/name, числовые ID постов, `get_field()`, `update_field()` и обратные связи постов сохраняются. Виртуальное поле `__targets` объединяет посты и ссылки `term:<taxonomy>:<id>` в привычном ACF-пикере с поиском, клавиатурой и drag. Категории хранятся в штатных связях object/term WordPress, скрытый ключ порядка сохраняет перемешанный порядок. Копии постов и отдельные дубли массивов связей не создаются; дочерние посты категории автоматически не выбираются.
+
+`sp_relationship_targets('linked_expertise', $portfolio_id)` возвращает `WP_Post|WP_Term` в порядке выбора (посты только publish). `sp_update_relationship_targets('linked_expertise', [$post_id, 'term:topic:12'], $portfolio_id)` возвращает `true|WP_Error`; нужны права редактировать исходную запись и назначать термины. Неверные ID/namespace и отсутствие прав не меняют выбор. Остальные таксономии не затрагиваются. Программное обновление исходного числового поля остаётся post-only и сохраняет категории. Потребителям смешанных данных нужно использовать новый reader.
+
+Проверка: `wp --skip-themes eval-file tests/integration/post-relationships-targets-wp.php`. Тест сам создаёт временные типы, категории и записи, удаляет записи/термины в `finally`; проектные данные не предполагаются.
