@@ -29,6 +29,24 @@
 				'default_value' => 1,
 			] );
 
+			$choices = [ '' => __( 'Theme default', 'acf' ) ];
+			foreach ( sp_background_media_breakpoint_options() as $name => $width ) {
+				if ( is_numeric( $width ) ) {
+					$choices[ $name ] = $name . ' (' . $width . ' px)';
+				}
+			}
+			foreach ( [ 'tablet' => __( 'Tablet starts below', 'acf' ), 'mobile' => __( 'Mobile starts below', 'acf' ) ] as $boundary => $label ) {
+				acf_render_field_setting( $field, [
+					'label' => $label,
+					'instructions' => __( 'Choose the theme breakpoint used by this responsive variant.', 'acf' ),
+					'name' => 'breakpoint_' . $boundary,
+					'type' => 'select',
+					'choices' => $choices,
+					'default_value' => '',
+					'conditional_logic' => [ [ [ 'field' => 'responsive', 'operator' => '==', 'value' => '1' ] ] ],
+				] );
+			}
+
 			acf_render_field_setting( $field, [
 				'label'        => __( 'Video backgrounds', 'acf' ),
 				'instructions' => __( 'Allow images and uploaded videos. Videos are muted and loop automatically.', 'acf' ),
@@ -46,6 +64,17 @@
 				'ui'           => 1,
 				'default_value' => 1,
 			] );
+		}
+
+		public function format_value( $value, $post_id, $field ) {
+			if ( is_array( $value ) ) {
+				unset( $value['__breakpoints'] );
+				$breakpoints = sp_background_media_field_breakpoints( $field );
+				if ( [] !== $breakpoints ) {
+					$value['__breakpoints'] = $breakpoints;
+				}
+			}
+			return $value;
 		}
 
 		public function render_field( $field ): void {

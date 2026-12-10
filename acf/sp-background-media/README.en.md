@@ -160,3 +160,15 @@ The position is `0–100%` along the configured gradient and defaults to `50`.
 The helper intentionally evaluates the overlay color itself; opacity and the
 brightness of an underlying image cannot be represented by one deterministic
 HEX value.
+
+## ACF field breakpoint settings
+
+The field editor exposes `Tablet starts below` (`breakpoint_tablet`) and
+`Mobile starts below` (`breakpoint_mobile`). Theme default preserves existing
+behavior. Register named choices with `sp_background_media_breakpoint_options`,
+returning a map such as `['mobile' => 480, 'small-tablet' => 800, 'tablet' => 1100]`.
+The selected field definition is resolved when ACF formats its value, so ordinary
+`display_background_media(get_field('background'))` calls honor it automatically.
+Raw/unformatted ACF values require passing the resolved `breakpoints` explicitly.
+Explicit render arguments take precedence. Stored media values and field keys
+remain unchanged.

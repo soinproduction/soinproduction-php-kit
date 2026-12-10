@@ -67,6 +67,26 @@
 		];
 	}
 
+	/** Named boundaries supplied by the host theme, shared by field settings and rendering. */
+	function sp_background_media_breakpoint_options(): array {
+		return (array) apply_filters( 'sp_background_media_breakpoint_options', [
+			'mobile' => 576,
+			'tablet' => 1024,
+		] );
+	}
+
+	function sp_background_media_field_breakpoints( array $field ): array {
+		$options = sp_background_media_breakpoint_options();
+		$result = [];
+		foreach ( [ 'tablet', 'mobile' ] as $boundary ) {
+			$name = $field[ 'breakpoint_' . $boundary ] ?? '';
+			if ( is_string( $name ) && isset( $options[ $name ] ) && is_numeric( $options[ $name ] ) ) {
+				$result[ $boundary ] = (float) $options[ $name ];
+			}
+		}
+		return $result;
+	}
+
 	/**
 	 * Scope responsive layers and focal points to one render configuration.
 	 * Values come only from the validated numeric breakpoint configuration.
@@ -419,7 +439,10 @@
 		$classes = \SoinProduction\Kit\Html::classNames( $args['class'] );
 		$class   = trim( 'sp-background-media ' . $classes );
 		$loading = 'eager' === $args['loading'] ? 'eager' : 'lazy';
-		$breakpoint_overrides = is_array( $args['breakpoints'] ) ? $args['breakpoints'] : [];
+		$breakpoint_overrides = array_merge(
+			is_array( $value['__breakpoints'] ?? null ) ? $value['__breakpoints'] : [],
+			is_array( $args['breakpoints'] ) ? $args['breakpoints'] : []
+		);
 		$breakpoint_config = sp_background_media_breakpoint_config( $breakpoint_overrides );
 		$style = '--sp-background-z-index:' . (int) $args['z_index'] . ';';
 		$image_breakpoints = [ 'desktop', 'tablet', 'mobile' ];
