@@ -66,7 +66,7 @@
 			$rows = sp_background_media_variant_definitions( $setting['breakpoint_rows'] ?? [] );
 			$defaults = sp_background_media_variant_definitions( $setting['breakpoint_defaults'] ?? [] );
 			$field = [ 'prefix' => (string) ( $setting['breakpoint_prefix'] ?? '' ) ];
-			require __DIR__ . '/breakpoint-settings.php';
+			require __DIR__ . '/_breakpoint-settings.php';
 		}
 
 		public function format_value( $value, $post_id, $field ) {
