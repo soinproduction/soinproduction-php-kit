@@ -26,7 +26,15 @@ $removed=$config;$removed['responsive_breakpoints']=json_encode([$definitions[0]
 $saved=$field->update_value($formatted,0,$removed);
 $restored=$field->format_value($saved,0,$config);
 $mixed=$formatted;$mixed['desktop']=['media_type'=>'video','mp4_id'=>21];
+function is_admin(): bool { return true; }
+function wp_doing_ajax(): bool { return false; }
+function wp_doing_cron(): bool { return false; }
+require dirname(__DIR__) . '/src/Bootstrapper.php';
+ob_start();
+\SoinProduction\Kit\Bootstrapper::run(['acf'=>['sp-background-media']]);
+$bootstrap_output=ob_get_clean();
 $checks=[
+ 'module bootstrap does not output field-settings template'=>$bootstrap_output==='',
  'settings provide add and restore controls'=>str_contains($settings_html,'data-sp-breakpoint-add') && str_contains($settings_html,'data-sp-breakpoint-reset'),
  'default media keys preserved'=>array_column(sp_background_media_field_variants([]),'key')===['tablet','mobile'],
  'default widths preserve theme config'=>sp_background_media_field_variants([])[0]['below']===1100.0,
