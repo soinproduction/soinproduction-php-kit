@@ -23,7 +23,7 @@
 		public function render_field_settings( $field ): void {
 			acf_render_field_setting( $field, [
 				'label'        => __( 'Responsive variants', 'acf' ),
-				'instructions' => __( 'Allow separate media and positioning for tablet and mobile.', 'acf' ),
+				'instructions' => __( 'Set separate media and positioning for each screen size.', 'acf' ),
 				'name'         => 'responsive',
 				'type'         => 'true_false',
 				'ui'           => 1,
@@ -34,7 +34,7 @@
 			$defaults = sp_background_media_default_variants();
 			acf_render_field_setting( $field, [
 				'label' => __( 'Breakpoints', 'acf' ),
-				'instructions' => __( 'Each breakpoint adds a separate media tab. Widths apply below the entered value; Desktop covers larger screens.', 'acf' ),
+				'instructions' => '',
 				'name' => 'responsive_breakpoints_ui',
 				'type' => 'sp_background_breakpoints_setting',
 				'breakpoint_rows' => $rows,

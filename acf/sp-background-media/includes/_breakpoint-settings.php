@@ -2,7 +2,7 @@
 /** @var array $field @var array $rows @var array $defaults */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 ?>
-<div class="sp-breakpoint-settings" data-sp-breakpoint-settings data-defaults="<?php echo esc_attr( wp_json_encode( $defaults ) ); ?>">
+<div class="sp-breakpoint-settings sp-acf-component" data-sp-breakpoint-settings data-defaults="<?php echo esc_attr( wp_json_encode( $defaults ) ); ?>">
     <input type="hidden" name="<?php echo esc_attr( ( $field['prefix'] ?? '' ) . '[responsive_breakpoints]' ); ?>" value="<?php echo esc_attr( wp_json_encode( $rows ) ); ?>" data-sp-breakpoints-value>
     <table class="widefat sp-breakpoint-settings__table">
         <thead><tr><th scope="col"><?php esc_html_e( 'Tab name', 'acf' ); ?></th><th scope="col"><?php esc_html_e( 'Below, px', 'acf' ); ?></th><th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'acf' ); ?></span></th></tr></thead>
@@ -21,6 +21,6 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
         <button type="button" class="button button-secondary" data-sp-breakpoint-add><?php esc_html_e( 'Add breakpoint', 'acf' ); ?></button>
         <button type="button" class="button-link" data-sp-breakpoint-reset><?php esc_html_e( 'Restore defaults', 'acf' ); ?></button>
     </div>
-    <p class="description" data-sp-breakpoint-description><?php esc_html_e( 'Tabs are ordered by width. Renaming or removing a breakpoint keeps its saved media.', 'acf' ); ?></p>
+    <p class="description" data-sp-breakpoint-description><?php esc_html_e( 'Tabs sort by width. Renaming or removing a tab keeps its saved media.', 'acf' ); ?></p>
     <p class="sp-breakpoint-settings__error" role="status" data-sp-breakpoint-error hidden></p>
 </div>
