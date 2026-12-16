@@ -251,6 +251,14 @@ These generated files are defense in depth, not positive proof for PHP. The dedi
 
 Cache-root protection is automatic and security-related. It is independent of the separately installed root `.htaccess` performance marker.
 
+## Disabling Accelerator
+
+Set the `plugins` entry to `_sp-accelerator`. Then visit wp-admin with `manage_options` or boot WordPress through WP-CLI with the theme loaded. WordPress loads drop-ins before the theme, so verify the result on the following request. On multisite, automatic cleanup requires a super administrator on the main site.
+
+Turning off the master switch runs cleanup on save. Both methods cancel warming and daily cleanup, remove managed `advanced-cache.php` and `object-cache.php` files, clear cached pages and remove Accelerator markers. Settings are retained. To reinstall, enable the module and the master switch and visit wp-admin.
+
+Applications can bootstrap Kit in several passes. Omitting Accelerator from a list does not request cleanup. Use the explicit `_` prefix.
+
 ## Legacy-root migration and theme-switch cleanup
 
 When `SP_ACCELERATOR_CACHE_DIR` moves page cache away from the legacy `wp-content/cache/sp-accelerator` root, synchronization handles that old root before publishing the new active config. A positively identified legacy `config.json` is first rewritten with `enabled: false`; only then are its `pages` entries removed. If the old root cannot be identified safely or disabled and cleaned, synchronization stops instead of leaving two active roots.

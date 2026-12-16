@@ -806,7 +806,7 @@ final class SP_Accelerator_Cache {
 	}
 
 	public function schedule_cleanup(): void {
-		if ( ! wp_next_scheduled( 'sp_accelerator_daily_cleanup' ) ) {
+		if ( $this->config->enabled() && ! wp_next_scheduled( 'sp_accelerator_daily_cleanup' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'sp_accelerator_daily_cleanup' );
 		}
 	}

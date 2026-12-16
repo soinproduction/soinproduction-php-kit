@@ -271,7 +271,8 @@ final class SP_Accelerator_Warmer {
 		} else {
 			update_option( self::CANCEL_KEY, $epoch, false );
 		}
-		wp_clear_scheduled_hook( self::CRON_HOOK );
+		// Batches carry an epoch argument. Clear every scheduled batch, including older epochs.
+		wp_unschedule_hook( self::CRON_HOOK );
 		delete_option( self::RESTART_KEY );
 		delete_option( self::STATE_KEY );
 	}

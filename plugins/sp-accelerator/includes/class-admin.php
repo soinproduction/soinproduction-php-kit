@@ -120,6 +120,14 @@ final class SP_Accelerator_Admin {
 			: [];
 
 		$saved = $this->config->save( $input );
+		if ( $saved && ! $this->config->get( 'enabled' ) ) {
+			$clean = SP_Accelerator_Cleanup::run();
+			$this->notice(
+				$clean ? 'success' : 'error',
+				$clean ? 'Accelerator выключен.' : 'Проверьте журнал ошибок. Не удалось полностью отключить кеш Accelerator.'
+			);
+			$this->redirect();
+		}
 		$purged = $this->cache->purge_all();
 		$this->notice(
 			$saved && $purged ? 'success' : 'error',
@@ -211,6 +219,9 @@ final class SP_Accelerator_Admin {
 			wp_die( 'Недостаточно прав для управления SP Accelerator.' );
 		}
 		check_admin_referer( $nonce_action );
+		if ( str_starts_with( $nonce_action, 'sp_accelerator_install_' ) && ! $this->config->enabled() ) {
+			wp_die( 'Сначала включите Accelerator.' );
+		}
 	}
 
 	private function notice( string $type, string $message ): void {
@@ -226,6 +237,9 @@ final class SP_Accelerator_Admin {
 	}
 
 	private function action_form( string $action, string $label, string $class = 'button' ): void {
+		if ( str_starts_with( $action, 'sp_accelerator_install_' ) && ! $this->config->enabled() ) {
+			return;
+		}
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="sp-accelerator__action-form">
 			<input type="hidden" name="action" value="<?php echo esc_attr( $action ); ?>">
@@ -322,7 +336,7 @@ final class SP_Accelerator_Admin {
 
 						<section class="sp-panel sp-admin-card">
 							<div class="sp-panel__heading sp-admin-card__header"><div class="sp-admin-card__copy"><h2>Основной кеш</h2><p>HTML сохраняется атомарно; устаревший кеш защищает сайт во время перестроения.</p></div><span class="sp-chip">TTFB</span></div>
-							<?php $this->switch_row( 'enabled', 'Включить Accelerator', 'Главный переключатель всех frontend-оптимизаций.', $settings ); ?>
+							<?php $this->switch_row( 'enabled', 'Включить Accelerator', 'При выключении удаляются файлы кеша страниц и объектов, которыми управляет Accelerator.', $settings ); ?>
 							<?php $this->switch_row( 'page_cache', 'Full-page cache', 'Только публичные GET/HEAD-запросы без приватных cookies.', $settings ); ?>
 							<?php $this->switch_row( 'auto_warm', 'Автопрогрев после изменений', 'Новое поколение строится очередью WP-Cron, пока посетители получают безопасную stale-копию.', $settings ); ?>
 							<?php $this->switch_row( 'gzip_cache', 'Предварительный GZIP', 'Сжатая копия создаётся один раз вместе с HTML.', $settings ); ?>

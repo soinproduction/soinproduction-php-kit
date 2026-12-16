@@ -67,10 +67,11 @@ function wp_schedule_single_event( $timestamp, $hook, $args = [] ) {
 }
 
 function wp_clear_scheduled_hook( $hook, $args = [] ) {
-	if ( func_num_args() > 1 ) {
-		unset( $GLOBALS['sp_cp_scheduled'][ sp_cp_schedule_key( $hook, $args ) ] );
-		return true;
-	}
+	unset( $GLOBALS['sp_cp_scheduled'][ sp_cp_schedule_key( $hook, $args ) ] );
+	return true;
+}
+
+function wp_unschedule_hook( $hook ) {
 	foreach ( array_keys( $GLOBALS['sp_cp_scheduled'] ) as $key ) {
 		if ( strpos( $key, (string) $hook . ':' ) === 0 ) {
 			unset( $GLOBALS['sp_cp_scheduled'][ $key ] );
@@ -330,6 +331,86 @@ if ( $sp_cp_mode === 'migration-unsafe-sqlite' ) {
 	sp_cp_finish( $checks );
 }
 
+if ( $sp_cp_mode === 'module-disable' ) {
+	define( 'ABSPATH', $fixture . '/public/' );
+	define( 'WP_CONTENT_DIR', ABSPATH . 'wp-content' );
+	define( 'WEEK_IN_SECONDS', 604800 );
+	define( 'DAY_IN_SECONDS', 86400 );
+	define( 'HOUR_IN_SECONDS', 3600 );
+	$_SERVER['DOCUMENT_ROOT'] = ABSPATH;
+	mkdir( WP_CONTENT_DIR, 0755, true );
+	function get_home_path() { return ABSPATH; }
+	function is_multisite() { return false; }
+	function is_admin() { return true; }
+	function wp_doing_ajax() { return false; }
+	function wp_doing_cron() { return false; }
+	function current_user_can( $cap ) { return ! empty( $GLOBALS['can_manage'] ) && $cap === 'manage_options'; }
+	function add_action( $hook, $callback, ...$args ) { $GLOBALS['hooks'][ $hook ][] = $callback; }
+	function add_filter( ...$args ) { add_action( ...$args ); }
+
+	require dirname( $sp_cp_root, 2 ) . '/src/Bootstrapper.php';
+	require $sp_cp_root . '/includes/class-config.php';
+	$kit = \SoinProduction\Kit\Bootstrapper::class;
+	$config = new SP_Accelerator_Config();
+	$page = WP_CONTENT_DIR . '/advanced-cache.php';
+	$object = WP_CONTENT_DIR . '/object-cache.php';
+	$wp_config = ABSPATH . 'wp-config.php';
+	$rules = ABSPATH . '.htaccess';
+	$checks = [];
+	$checks['initial cache config'] = $config->sync_dropin_config();
+	mkdir( $config->cache_root() . '/pages' );
+	file_put_contents( $config->cache_root() . '/pages/test.html', 'old' );
+	copy( $sp_cp_root . '/templates/advanced-cache.php', $page );
+	copy( $sp_cp_root . '/templates/object-cache.php', $object );
+	file_put_contents( $wp_config, "<?php\n/* BEGIN SP Accelerator WP_CACHE */\ndefine('WP_CACHE', true);\n/* END SP Accelerator WP_CACHE */\n// keep\n" );
+	file_put_contents( $rules, "# keep\n# BEGIN SP Accelerator\n# rules\n# END SP Accelerator\n" );
+	wp_schedule_single_event( time(), 'sp_accelerator_warm_batch', [ 'old-epoch' ] );
+	wp_schedule_single_event( time(), 'sp_accelerator_daily_cleanup' );
+	$kit::run( [ 'platform' => [] ] );
+	$kit::run( [ 'plugins' => [] ] );
+	$checks['partial bootstraps never trigger cleanup'] = empty( $GLOBALS['hooks'] );
+	$kit::run( [ 'plugins' => [ '_sp-accelerator' => [] ] ] );
+	$callback = $GLOBALS['hooks']['admin_init'][0];
+	$callback();
+	$checks['non-admin leaves drop-ins alone'] = is_file( $object ) && is_file( $page );
+	$GLOBALS['can_manage'] = true;
+	$callback();
+	$checks['disabled plugin does not boot'] = ! class_exists( 'SP_Accelerator_Plugin', false );
+	$checks['both owned drop-ins removed'] = ! file_exists( $page ) && ! file_exists( $object );
+	$checks['server marker removed selectively'] = file_get_contents( $rules ) === "# keep\n";
+	$checks['owned WP_CACHE removed selectively'] = trim( file_get_contents( $wp_config ) ) === "<?php\n// keep";
+	$checks['cron and pages cleared'] = empty( $GLOBALS['sp_cp_scheduled'] ) && ! is_dir( $config->cache_root() . '/pages' );
+	$stored = json_decode( file_get_contents( $config->config_file() ), true );
+	$checks['early cache disabled'] = $stored['enabled'] === false;
+	$checks['explicit opt-out does not block reactivation'] = ! $config->runtime_is_disabled();
+	$options = $GLOBALS['sp_cp_options'];
+	file_put_contents( $page, 'foreign page cache' );
+	file_put_contents( $object, 'foreign object cache' );
+	$kit::run( [ 'plugins' => [ '_sp-accelerator' ] ] );
+	$GLOBALS['hooks']['admin_init'][1]();
+	$checks['foreign drop-ins unchanged'] = file_get_contents( $page ) === 'foreign page cache' && file_get_contents( $object ) === 'foreign object cache';
+	$checks['repeated cleanup leaves options alone'] = $options === $GLOBALS['sp_cp_options'];
+
+	copy( $sp_cp_root . '/templates/object-cache.php', $object );
+	update_option( 'sp_accelerator_settings', [ 'enabled' => 0 ] );
+	$kit::run( [ 'plugins' => [ 'sp-accelerator' ] ] );
+	$callback();
+	$checks['active module wins over previous bootstrap pass'] = is_file( $object );
+	SP_Accelerator_Plugin::get()->ensure_config();
+	$checks['master switch removes leftover object cache'] = ! is_file( $object );
+	SP_Accelerator_Plugin::get()->ensure_config();
+	$checks['master switch prevents reinstall'] = ! is_file( $object );
+	$checks['settings preserved while disabled'] = get_option( 'sp_accelerator_settings' ) === [ 'enabled' => 0 ];
+	update_option( 'sp_accelerator_settings', [ 'enabled' => 1 ] );
+	$enabled = new SP_Accelerator_Config();
+	$checks['cache reactivates without switching themes'] = $enabled->enabled() && $enabled->sync_dropin_config() && $enabled->enabled( 'page_cache' );
+	$checks['object cache reinstalls'] = ( new SP_Accelerator_Object_Cache( $enabled, $sp_cp_root ) )->install() === true;
+	SP_Accelerator_Plugin::get()->on_theme_switch();
+	$checks['theme switch still disables runtime and removes owned cache'] = $enabled->runtime_is_disabled() && ! file_exists( $object );
+	$checks['theme switch preserves foreign page cache'] = file_get_contents( $page ) === 'foreign page cache';
+	sp_cp_finish( $checks );
+}
+
 if ( $sp_cp_mode === 'runtime-disable' ) {
 	@mkdir( $fixture . '/public/wp-content/cache/sp-accelerator', 0755, true );
 	define( 'ABSPATH', $fixture . '/public/' );
@@ -433,7 +514,7 @@ register_shutdown_function( 'sp_cp_remove_tree', $sp_cp_fixture );
 
 $failures = [];
 $checks   = 0;
-foreach ( [ 'automatic-storage', 'storage', 'migration', 'migration-unsafe-sqlite', 'runtime-disable', 'warmer' ] as $case ) {
+foreach ( [ 'automatic-storage', 'storage', 'migration', 'migration-unsafe-sqlite', 'runtime-disable', 'module-disable', 'warmer' ] as $case ) {
 	$case_root = $sp_cp_fixture . '/' . $case;
 	@mkdir( $case_root, 0700, true );
 	$result  = sp_cp_run( [ PHP_BINARY, $sp_cp_script, $case, $case_root ] );

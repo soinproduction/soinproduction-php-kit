@@ -41,6 +41,7 @@ $sp_accelerator_files = [
 	'/includes/class-warmer.php',
 	'/includes/class-admin-bar.php',
 	'/includes/class-admin.php',
+	'/includes/class-cleanup.php',
 ];
 
 foreach ( $sp_accelerator_files as $sp_accelerator_file ) {
@@ -127,6 +128,12 @@ if ( ! class_exists( 'SP_Accelerator_Plugin' ) ) {
 		}
 
 		public function ensure_config(): void {
+			if ( ! $this->config->get( 'enabled' ) ) {
+				if ( current_user_can( 'manage_options' ) && ! wp_doing_ajax() ) {
+					SP_Accelerator_Cleanup::run();
+				}
+				return;
+			}
 			$data = null;
 			if ( is_readable( $this->config->config_file() ) ) {
 				$json = file_get_contents( $this->config->config_file() );
@@ -150,8 +157,7 @@ if ( ! class_exists( 'SP_Accelerator_Plugin' ) ) {
 		}
 
 		private function auto_configure(): void {
-			if ( $this->config->has_legacy_accelerator_conflict()
-				|| $this->config->runtime_is_disabled()
+			if ( ! $this->config->enabled()
 				|| ! $this->config->storage_is_safe_for_server() ) {
 				return;
 			}
@@ -175,26 +181,7 @@ if ( ! class_exists( 'SP_Accelerator_Plugin' ) ) {
 		/** @param mixed ...$unused */
 		public function on_theme_switch( ...$unused ): void {
 			$this->config->mark_runtime_disabled();
-			if ( ! $this->config->disable_dropin_config() ) {
-				sp_accelerator_boot_failure( 'Theme switch: failed to disable early page-cache config.' );
-			}
-			$this->warmer->cancel();
-			wp_clear_scheduled_hook( 'sp_accelerator_daily_cleanup' );
-			if ( ! $this->cache->remove_all_page_entries() ) {
-				sp_accelerator_boot_failure( 'Theme switch: failed to remove cached page entries.' );
-			}
-
-			if ( in_array( $this->server->status()['code'], [ 'active', 'outdated', 'ignored' ], true ) ) {
-				$this->log_cleanup_result( 'server rules', $this->server->remove() );
-			}
-			$status = $this->dropin->status();
-			if ( in_array( $status['code'], [ 'active', 'inactive', 'outdated', 'blocked' ], true ) ) {
-				$this->log_cleanup_result( 'page-cache drop-in', $this->dropin->remove() );
-			}
-			$object_status = $this->object_cache->status();
-			if ( in_array( $object_status['code'], [ 'active', 'installed', 'outdated' ], true ) ) {
-				$this->log_cleanup_result( 'object-cache drop-in', $this->object_cache->remove() );
-			}
+			SP_Accelerator_Cleanup::run( true );
 		}
 
 		/** @param mixed ...$unused */
@@ -205,13 +192,6 @@ if ( ! class_exists( 'SP_Accelerator_Plugin' ) ) {
 				return;
 			}
 			$this->auto_configure();
-		}
-
-		/** @param true|WP_Error $result */
-		private function log_cleanup_result( string $component, $result ): void {
-			if ( is_wp_error( $result ) ) {
-				sp_accelerator_boot_failure( 'Theme switch cleanup failed for ' . $component . ': ' . $result->get_error_message() );
-			}
 		}
 
 		public function asset_version( string $relative_path ): string {

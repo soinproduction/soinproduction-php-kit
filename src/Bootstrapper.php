@@ -98,6 +98,16 @@ class Bootstrapper {
 		$platform_modules = self::normalize_modules($config['platform'] ?? [], 'platform');
 		$acf_modules      = self::normalize_modules($config['acf'] ?? [], 'acf');
 		$plugins_modules  = self::normalize_modules($config['plugins'] ?? [], 'plugins');
+		// Only an explicit opt-out may retire drop-ins. Themes can bootstrap in several passes.
+		if (($is_cli_request || is_admin()) && !in_array('sp-accelerator', $plugins_modules, true)) {
+			foreach ((array) ($config['plugins'] ?? []) as $key => $value) {
+				$name = is_string($key) ? $key : $value;
+				if (is_string($name) && trim($name) === '_sp-accelerator') {
+					add_action($is_cli_request ? 'init' : 'admin_init', [self::class, 'retireAccelerator'], 2);
+					break;
+				}
+			}
+		}
 		$frontend_skip_paths = self::normalize_skip_paths(
 			$config['frontend_skip_paths'] ?? self::DEFAULT_FRONTEND_SKIP_PATHS
 		);
@@ -225,6 +235,26 @@ class Bootstrapper {
 
 		// Feature modules load after the theme's own runtime is available.
 		$load_directories('plugins', $plugins_modules);
+	}
+
+	/** @internal WordPress callback for explicitly disabled Accelerator installations. */
+	public static function retireAccelerator(): void {
+		if (class_exists('SP_Accelerator_Plugin', false) || wp_doing_ajax()
+			|| (!(defined('WP_CLI') && WP_CLI) && !current_user_can('manage_options'))) {
+			return;
+		}
+
+		$cleanup = dirname(__DIR__) . '/plugins/sp-accelerator/includes/class-cleanup.php';
+		if (!is_readable($cleanup)) {
+			return;
+		}
+
+		try {
+			require_once $cleanup;
+			\SP_Accelerator_Cleanup::run();
+		} catch (\Throwable $error) {
+			error_log('[SP Accelerator] Cleanup failed: ' . $error->getMessage());
+		}
 	}
 
 	public static function moduleConfig(string $category, string $module): ?array {
