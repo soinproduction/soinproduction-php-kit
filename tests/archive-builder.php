@@ -49,7 +49,31 @@ $emptyManualQuery = sp_archive_query_args([
 
 $custom = sp_archive_normalize_custom_filters([['name' => 'stage', 'type' => 'custom', 'post_type' => 'case_study'], ['name' => 'region', 'post_type' => 'case_study']]);
 $customArgs = static fn(array $values, ?array $ids = null) => sp_archive_query_args(['post_type' => 'case_study', 'filters' => $custom, 'filter_values' => $values, 'post__in' => $ids]);
+function get_object_taxonomies(...$args): array { return []; }
+function sp_acf_smart_relationship_post_type_choices(): array { return ['post' => 'Posts', 'case_study' => 'Case studies']; }
+function get_post_type($id): string { return in_array($id, [12, 34, 56], true) ? 'case_study' : 'post'; }
+function get_field($name, $id, $format) {
+    return $id === 7 && $name === 'examples' && !$format ? ['34', 12, 34, 99, 0] : [];
+}
+
+$field = ['editor_config' => 1, 'editor_related_fields' => ['post' => ['case_study' => 'examples']]];
+$selection = ['post_type' => 'case_study', 'source_mode' => 'related', 'manual_posts' => ['ids' => [56]],
+    'per_page' => 1, 'pagination_type' => 'load_more', 'order_mode' => 'oldest'];
+$stored = sp_archive_editor_stored_value(sp_archive_editor_config($selection, $field, 7));
+$resolve = static fn($id, $settings) => sp_archive_editor_config($stored, $settings, $id, true);
+$related = sp_archive_builder_query_args($resolve(7, $field), [], 2);
 $checks = [
+    'unformatted related input stays empty' => sp_archive_builder_query_args($stored)['post__in'] === [0],
+    'related retains manual picks on save' => $stored['source_mode'] === 'related' && $stored['manual_posts']['ids'] === [56],
+    'related retains presentation settings' => $stored['pagination_type'] === 'load_more' && $stored['order_mode'] === 'oldest',
+    'related uses typed unique IDs in field order' => $related['post__in'] === [34, 12] && $related['orderby'] === 'post__in',
+    'related preserves paging' => $related['posts_per_page'] === 1 && $related['paged'] === 2,
+    'empty relationship stays empty' => sp_archive_builder_query_args($resolve(8, $field))['post__in'] === [0],
+    'unsupported owner stays empty' => sp_archive_builder_query_args($resolve(12, $field))['post__in'] === [0],
+    'no mapping never uses the stored picks' => sp_archive_builder_query_args($resolve(7, []))['post__in'] === [0],
+    'source mapping is server-only' => !isset($stored['editor_related_fields']),
+    'manual stays independent' => sp_archive_editor_config(['source_mode' => 'manual'] + $stored, $field, 7, true)['manual_posts']['ids'] === [56],
+    'all stays unrestricted' => sp_archive_editor_config(['source_mode' => 'all'] + $stored, $field, 7, true)['source_mode'] === 'all',
     'custom provider options retain slugs' => sp_archive_custom_options($custom[0]) === ['active' => 'Active', 'closed' => 'Closed'],
     'custom match callbacks cannot add unrelated IDs' => $customArgs(['region' => 'north'])['post__in'] === [34],
     'malformed URL values do not become All' => sp_archive_filter_values($custom, ['stage' => [['bad']]])['stage'] === '__invalid__',

@@ -39,6 +39,9 @@
 .sp-archive-builder-card--editor input::placeholder { color: #697380; }
 .sp-archive-builder-card--editor .sp-archive-builder-card__segmented { height: 36px !important; min-height: 36px; padding: 3px; background: #f0f2f6; gap: 2px; }
 .sp-archive-builder-card--editor .sp-archive-builder-card__segmented label { font-size: 12px !important; min-width: 0; padding: 0 9px !important; color: var(--archive-muted); transition: color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
+.sp-archive-builder-card--editor [data-related-types][hidden] { display: none !important; }
+.sp-archive-builder-card--editor .sp-archive-builder-card__segmented:has([data-related-types]:not([hidden])) label,
+.sp-archive-builder-card--editor .sp-archive-builder-card__segmented:has([data-related-types]:not([hidden])) label span { padding-inline: 2px !important; }
 .sp-archive-builder-card--editor .sp-archive-builder-card__segmented label.selected { background: #fff; color: var(--archive-accent); box-shadow: 0 1px 3px rgb(26 31 36 / 12%); }
 .sp-archive-builder-card--editor .sp-archive-builder-card__segmented label:hover { background: #e5eaf6; color: var(--archive-ink); }
 .sp-archive-builder-card--editor .sp-archive-builder-card__segmented label:has(input:focus-visible) { outline: 2px solid var(--archive-accent); outline-offset: 1px; }

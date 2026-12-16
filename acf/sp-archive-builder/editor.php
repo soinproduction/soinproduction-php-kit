@@ -67,8 +67,20 @@ function sp_archive_editor_sources(array $field, string $post_type, bool $availa
     return $sources;
 }
 
+/** Server-only mapping of owner post type to archive type and ACF relationship name. */
+function sp_archive_editor_related_fields(array $field, $post_id): array
+{
+    if (empty($field['editor_related_fields'])) { return []; }
+    $owner = is_numeric($post_id) && (int) $post_id > 0 ? get_post_type((int) $post_id) : '';
+    if (!$owner && $post_id === null && function_exists('get_current_screen')) {
+        $owner = get_current_screen()->post_type ?? '';
+    }
+    $map = $field['editor_related_fields'][$owner] ?? [];
+    return is_array($map) ? array_filter($map, static fn($name) => is_string($name) && $name !== '') : [];
+}
+
 /** Only source IDs, display labels and UI choices are accepted from the editor. */
-function sp_archive_editor_config($value, array $field): array
+function sp_archive_editor_config($value, array $field, $post_id = null, bool $resolve_related = false): array
 {
     $value = is_array($value) ? $value : [];
     $choices = sp_archive_editor_post_types($field);
@@ -129,9 +141,19 @@ function sp_archive_editor_config($value, array $field): array
     $manual = $value['manual_by_type'][$post_type] ?? $value['manual_posts'] ?? [];
     $manual = is_array($manual) ? $manual : [];
     $ids = is_array($manual['ids'] ?? null) ? $manual['ids'] : [];
+    if (($value['source_mode'] ?? '') === 'related') {
+        $name = sp_archive_editor_related_fields($field, $post_id)[$post_type] ?? '';
+        $available = $name !== '' && isset($choices[$post_type]) && ($value['post_type'] ?? $post_type) === $post_type;
+        // Keep the manual picker intact on save. Only formatted queries consume live IDs.
+        $config['source_mode'] = $available && !$resolve_related ? 'related' : 'manual';
+        if ($resolve_related) {
+            $related = $available && is_numeric($post_id) && (int) $post_id > 0 ? get_field($name, (int) $post_id, false) : [];
+            $ids = is_array($related) ? array_filter($related, 'is_numeric') : [];
+        }
+    }
     $ids = array_values(array_unique(array_filter(array_map('absint', $ids), static fn(int $id): bool => get_post_type($id) === $post_type)));
     $config['manual_posts'] = ['mode' => 'manual', 'ids' => $ids];
-    unset($config['manual_by_type'], $config['editor_relationships'], $config['allowed_post_types'], $config['editor_filter_sources'], $config['editor_sources_configured']);
+    unset($config['editor_related_fields'], $config['manual_by_type'], $config['editor_relationships'], $config['allowed_post_types'], $config['editor_filter_sources'], $config['editor_sources_configured']);
     return $config;
 }
 

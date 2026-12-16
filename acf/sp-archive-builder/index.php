@@ -1671,6 +1671,11 @@ function sp_archive_builder_normalize($value): array
     $value = wp_parse_args($value, sp_archive_builder_defaults());
 
     $value['post_type']       = sanitize_key($value['post_type']);
+    // An unformatted Related value has no trusted owner. Never query all posts or the backup picker.
+    if ($value['source_mode'] === 'related') {
+        $value['source_mode'] = 'manual';
+        $value['manual_posts'] = ['ids' => []];
+    }
     $value['source_mode']     = ($value['source_mode'] ?? 'all') === 'manual' ? 'manual' : 'all';
     $manual_value             = is_array($value['manual_posts'] ?? null) ? $value['manual_posts'] : [];
     $manual_ids               = $manual_value['ids'] ?? $manual_value;
@@ -2318,7 +2323,12 @@ add_action('acf/include_field_types', function (): void {
             $value = sp_archive_builder_normalize($field['value'] ?? []);
             $name  = $field['name'];
             $editor_enabled = !empty($field['editor_config']);
-            if ($editor_enabled) { $value = sp_archive_editor_config($field['value'] ?? [], $field); }
+            $related_types = [];
+            if ($editor_enabled) {
+                $owner_id = acf_get_form_data('post_id') ?: null;
+                $value = sp_archive_editor_config($field['value'] ?? [], $field, $owner_id);
+                $related_types = array_keys(array_intersect_key(sp_archive_editor_related_fields($field, $owner_id), sp_archive_editor_post_types($field)));
+            }
 
             $per_page_choices = self::per_page_choices($field);
             $post_type = $editor_enabled ? $value['post_type'] : ($field['post_type'] ?? 'post');
@@ -2346,6 +2356,12 @@ add_action('acf/include_field_types', function (): void {
                                 <input type="radio" name="<?php echo esc_attr($name); ?>[source_mode]" value="manual" <?php checked($value['source_mode'], 'manual'); ?>>
                                 <span><?php esc_html_e('Manual', 'acf'); ?></span>
                             </label>
+                            <?php if ($related_types) : ?>
+                                <label class="sp-archive-builder-card__segment" data-related-types="<?= esc_attr(implode(' ', $related_types)) ?>" <?= in_array($post_type, $related_types, true) ? '' : 'hidden' ?>>
+                                    <input type="radio" name="<?= esc_attr($name) ?>[source_mode]" value="related" <?php checked($value['source_mode'], 'related'); ?>>
+                                    <span><?php esc_html_e('Related', 'acf'); ?></span>
+                                </label>
+                            <?php endif; ?>
                         </div>
                     </div>
 
@@ -2387,7 +2403,7 @@ add_action('acf/include_field_types', function (): void {
                     <!-- Order dropdown -->
                     <div class="sp-archive-builder-card__field sp-archive-builder-card__field--sorting" <?php echo !$editor_enabled && $value['source_mode'] === 'manual' ? 'hidden' : ''; ?>>
                         <label for="<?php echo esc_attr($name); ?>-order-mode"><?php esc_html_e('Sorting order', 'acf'); ?></label>
-                        <select id="<?php echo esc_attr($name); ?>-order-mode" name="<?php echo esc_attr($name); ?>[order_mode]" data-manual-label="<?php esc_attr_e('Manual selection order', 'acf'); ?>">
+                        <select id="<?php echo esc_attr($name); ?>-order-mode" name="<?php echo esc_attr($name); ?>[order_mode]" data-manual-label="<?php esc_attr_e('Manual selection order', 'acf'); ?>" data-related-label="<?php esc_attr_e('Relationship order', 'acf'); ?>">
                             <option value="newest" <?php selected($value['order_mode'], 'newest'); ?>><?php esc_html_e('Newest first', 'acf'); ?></option>
                             <option value="oldest" <?php selected($value['order_mode'], 'oldest'); ?>><?php esc_html_e('Oldest first', 'acf'); ?></option>
                             <option value="az" <?php selected($value['order_mode'], 'az'); ?>><?php esc_html_e('Alphabetical (A-Z)', 'acf'); ?></option>
@@ -2450,7 +2466,7 @@ add_action('acf/include_field_types', function (): void {
             }
 
             if (!empty($field['editor_config'])) {
-                $config = sp_archive_editor_config($value, $field);
+                $config = sp_archive_editor_config($value, $field, $post_id);
                 $config['per_page'] = $per_page;
                 return sp_archive_editor_stored_value($config);
             }
@@ -2486,7 +2502,7 @@ add_action('acf/include_field_types', function (): void {
                 $value['per_page'] = in_array($default, $allowed, true) ? $default : (int) reset($allowed);
             }
 
-            if (!empty($field['editor_config'])) { return sp_archive_editor_config($value, $field); }
+            if (!empty($field['editor_config'])) { return sp_archive_editor_config($value, $field, $post_id, true); }
 
             // Merge field-level structure settings
             $value['post_type']       = $field['post_type'] ?? 'post';
@@ -2933,6 +2949,14 @@ CSS;
             return <<<'JS'
 (function ($) {
     function syncContentSource($card) {
+        var $related = $card.find('[data-related-types]');
+        if ($related.length) {
+            var supported = $related.attr('data-related-types').split(' ').includes($card.find('[data-archive-editor-type]').val());
+            $related.prop('hidden', !supported);
+            if (!supported && $related.find('input').is(':checked')) {
+                $card.find('input[name$="[source_mode]"][value="manual"]').prop('checked', true);
+            }
+        }
         var mode = $card.find('input[name$="[source_mode]"]:checked').val() || 'all';
         $card.find('.sp-archive-builder-card__manual').prop('hidden', mode !== 'manual');
         var $sorting = $card.find('.sp-archive-builder-card__field--sorting');
@@ -2946,10 +2970,10 @@ CSS;
         var $backup = $sorting.find('[data-archive-order-backup]');
         var original = $backup.length ? $backup.val() : $select.val();
         if (original === 'manual') original = $select.data('spArchiveOrder') || 'newest';
-        if (mode === 'manual') {
-            if (!$select.find('option[value="manual"]').length) {
-                $select.append(new Option($select.attr('data-manual-label') || 'Manual selection order', 'manual'));
-            }
+        if (mode === 'manual' || mode === 'related') {
+            var label = $select.attr('data-' + mode + '-label') || 'Manual selection order';
+            $select.find('option[value="manual"]').remove();
+            $select.append(new Option(label, 'manual'));
             if (!$backup.length) $backup = $('<input type="hidden" data-archive-order-backup>').appendTo($sorting);
             $backup.attr('name', $select.attr('name')).val(original);
             $select.val('manual').prop('disabled', true);
@@ -3270,7 +3294,7 @@ CSS;
         markArchiveBuilderFieldDirty($(this));
     });
 
-    $(document).on('change', '.sp-archive-builder-card input[name$="[source_mode]"]', function () {
+    $(document).on('change', '.sp-archive-builder-card input[name$="[source_mode]"], .sp-archive-builder-card [data-archive-editor-type]', function () {
         syncContentSource($(this).closest('.sp-archive-builder-card'));
     });
 
