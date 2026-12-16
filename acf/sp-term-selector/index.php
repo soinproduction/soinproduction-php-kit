@@ -1258,15 +1258,16 @@ function initWidget($root) {
 	});
 }
 
-/* Run on existing widgets and dynamic ones (e.g. ACF block/repeater) */
-$('.sp-stax').not('.acf-clone .sp-stax').each(function(){ initWidget($(this)); });
-if (typeof acf !== 'undefined') {
-	acf.add_action('ready append', function($el){
-		acf.get_fields({type: 'smart_taxonomy'}, $el).each(function(){
-			var $widget=$(this).find('.sp-stax');
-			if(!$widget.closest('.acf-clone').length) initWidget($widget);
-		});
+// Archive builders can embed the selector without a smart_taxonomy field wrapper.
+function initWidgets(context) {
+	$(context || document).find('.sp-stax').addBack('.sp-stax').each(function(){
+		initWidget($(this));
 	});
+}
+
+initWidgets(document);
+if (window.acf && typeof acf.addAction === 'function') {
+	acf.addAction('append', initWidgets);
 }
 
 });
