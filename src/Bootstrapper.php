@@ -98,14 +98,16 @@ class Bootstrapper {
 		$platform_modules = self::normalize_modules($config['platform'] ?? [], 'platform');
 		$acf_modules      = self::normalize_modules($config['acf'] ?? [], 'acf');
 		$plugins_modules  = self::normalize_modules($config['plugins'] ?? [], 'plugins');
-		// Only an explicit opt-out may retire drop-ins. Themes can bootstrap in several passes.
-		if (($is_cli_request || is_admin()) && !in_array('sp-accelerator', $plugins_modules, true)) {
-			foreach ((array) ($config['plugins'] ?? []) as $key => $value) {
-				$name = is_string($key) ? $key : $value;
-				if (is_string($name) && trim($name) === '_sp-accelerator') {
-					add_action($is_cli_request ? 'init' : 'admin_init', [self::class, 'retireAccelerator'], 2);
-					break;
-				}
+		// A missing module is not an opt-out: themes may bootstrap in multiple passes.
+		if ($is_cli_request || is_admin()) {
+			$hook = $is_cli_request ? 'init' : 'admin_init';
+			if (!in_array('sp-content-admin', $platform_modules, true)
+				&& self::explicitlyDisabled($config, 'platform', 'sp-content-admin')) {
+				add_action($hook, [ContentAdminCleanup::class, 'run'], 2);
+			}
+			if (!in_array('sp-accelerator', $plugins_modules, true)
+				&& self::explicitlyDisabled($config, 'plugins', 'sp-accelerator')) {
+				add_action($hook, [self::class, 'retireAccelerator'], 2);
 			}
 		}
 		$frontend_skip_paths = self::normalize_skip_paths(
@@ -235,6 +237,21 @@ class Bootstrapper {
 
 		// Feature modules load after the theme's own runtime is available.
 		$load_directories('plugins', $plugins_modules);
+	}
+
+	private static function explicitlyDisabled(array $config, string $category, string $module): bool {
+		foreach ((array) ($config[$category] ?? []) as $key => $value) {
+			$name = is_string($key) ? $key : $value;
+			if (!is_string($name) || !str_starts_with(trim($name), self::DISABLED_MODULE_PREFIX)) {
+				continue;
+			}
+
+			$name = substr(trim($name), strlen(self::DISABLED_MODULE_PREFIX));
+			if ((self::MODULE_ALIASES[$category][$name] ?? $name) === $module) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** @internal WordPress callback for explicitly disabled Accelerator installations. */
