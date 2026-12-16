@@ -309,7 +309,7 @@
 			}
 
 			$allowed = [
-				'svg'      => [ 'viewBox' => [], 'fill' => [], 'stroke' => [], 'stroke-width' => [], 'stroke-linecap' => [], 'stroke-linejoin' => [], 'xmlns' => [], 'width' => [], 'height' => [] ],
+				'svg'      => [ 'viewbox' => [], 'fill' => [], 'stroke' => [], 'stroke-width' => [], 'stroke-linecap' => [], 'stroke-linejoin' => [], 'xmlns' => [], 'width' => [], 'height' => [] ],
 				'path'     => [
 					'd'            => [],
 					'fill'         => [],
@@ -329,6 +329,10 @@
 
 			$nets = [];
 			foreach ( (array) ( $_POST['networks'] ?? [] ) as $n ) {
+				$svg = wp_kses( wp_unslash( (string) ( $n['icon_svg'] ?? '' ) ), $allowed );
+				// KSES can lowercase attribute names. Keep the SVG valid outside inline HTML too.
+				$svg = str_replace( ' viewbox="', ' viewBox="', $svg );
+
 				$nets[] = [
 					'key'              => sanitize_key( $n['key'] ?? '' ),
 					'label'            => sanitize_text_field( $n['label'] ?? '' ),
@@ -339,7 +343,7 @@
 					'border_color'     => $this->sanitize_css_color( $n['border_color'] ?? '', '' ),
 					'url'              => sanitize_text_field( $n['url'] ?? '' ),
 					'icon_type'        => in_array( $n['icon_type'] ?? '', [ 'svg', 'img' ], true ) ? $n['icon_type'] : 'svg',
-					'icon_svg'         => wp_kses( $n['icon_svg'] ?? '', $allowed ),
+					'icon_svg'         => $svg,
 					'icon_img'         => esc_url_raw( $n['icon_img'] ?? '' ),
 					'icon_img_id'      => max( 0, (int) ( $n['icon_img_id'] ?? 0 ) ),
 				];
