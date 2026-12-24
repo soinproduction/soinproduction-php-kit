@@ -8,7 +8,7 @@
             private const OPT_KEY      = 'sp_webp_convert_cfg';
             private const NONCE_ACTION = 'sp_webp_convert_admin';
             private const PAGE_SLUG    = 'sp-uploads-webp-convert';
-            private const VERSION      = '2.3.0';
+            private const VERSION      = '2.3.1';
             private const URL_MAP_TRANSIENT = 'sp_webp_url_replace_map_cache';
             private const UNUSED_SCHEMA_TRANSIENT = 'sp_webp_unused_schema_cache';
             private const UNUSED_SCHEMA_CACHE_VERSION = 4;
@@ -33,6 +33,7 @@
 
                 add_action( 'admin_menu', [ $this, 'menu' ] );
                 add_action( 'admin_enqueue_scripts', [ $this, 'admin_assets' ] );
+                add_action( 'wp_enqueue_media', [ $this, 'enqueue_replace_assets' ] );
                 add_filter( 'media_row_actions', [ $this, 'media_row_replace_action' ], 10, 2 );
                 add_filter( 'attachment_fields_to_edit', [ $this, 'attachment_replace_field' ], 10, 2 );
 
@@ -3092,7 +3093,11 @@
                     wp_send_json_error( [ 'message' => (string) ( $result['message'] ?? 'Replace failed.' ) ], 400 );
                 }
 
+                $attachment = wp_prepare_attachment_for_js( $attachment_id );
                 wp_send_json_success( [
+                        'image'       => $attachment ? wp_array_slice_assoc( $attachment, [
+                                'sizes', 'width', 'height', 'orientation', 'filesizeInBytes', 'filesizeHumanReadable',
+                        ] ) : [],
                         'message'     => (string) ( $result['message'] ?? 'Attachment file replaced.' ),
                         'preview_url' => (string) ( $result['preview_url'] ?? '' ),
                 ] );
@@ -3450,7 +3455,12 @@
                 return $screen && (string) ( $screen->post_type ?? '' ) === 'attachment';
             }
 
-            private function enqueue_replace_assets(): void {
+            public function enqueue_replace_assets(): void {
+                // Media screens can also reach this through admin_enqueue_scripts.
+                if ( ! is_admin() || ! current_user_can( 'upload_files' ) || wp_script_is( 'sp-webp-replace-admin', 'enqueued' ) ) {
+                    return;
+                }
+
                 wp_register_style( 'sp-webp-replace-admin', false, [], self::VERSION );
                 wp_enqueue_style( 'sp-webp-replace-admin' );
                 wp_add_inline_style(
@@ -3522,7 +3532,7 @@
             }
 
             if (!message && text === '-1') {
-                message = 'The security check expired. Reload the Media Library page and try again.';
+                message = 'The security check expired. Save your edits, reload the page and try again.';
             }
         }
 
@@ -3570,6 +3580,34 @@
             || (attachmentMime === 'image/webp' && (replacementMime === 'image/png' || replacementMime === 'image/jpeg'));
     }
 
+    function refreshMediaPreview($button, attachmentId, data) {
+        const media = window.wp && window.wp.media;
+        if (!media || !media.attachment) {
+            return;
+        }
+
+        // Keep canonical URLs and unsaved text fields intact. Only preview images get a cache key.
+        const model = media.attachment(attachmentId);
+        const image = data.image || {};
+        model.set(image);
+        if (!model.get('url')) {
+            return;
+        }
+        const full = new URL(model.get('url'), document.baseURI);
+        full.searchParams.set('sp-replaced', String(Date.now()));
+        const preview = data.preview_url || full.href;
+        $('.media-modal .attachment[data-id="' + attachmentId + '"] .thumbnail img').attr('src', preview);
+        const $details = $button.closest('.media-sidebar').find('.attachment-details');
+        $details.find('.thumbnail img').attr('src', preview);
+        if (image.width && image.height) {
+            $details.find('.dimensions').text(image.width + ' × ' + image.height);
+        }
+        if (image.filesizeHumanReadable) {
+            $details.find('.file-size').text(image.filesizeHumanReadable);
+        }
+        $(document).trigger('sp-webp-replaced', [attachmentId, full.href]);
+    }
+
     function replaceAttachment($button, file) {
         const cfg = window.spWebpReplace || {};
         const attachmentId = Number($button.data('attachmentId') || 0);
@@ -3577,6 +3615,8 @@
             return;
         }
 
+        // The user can close the frame while the upload is in progress.
+        const inModal = window.pagenow !== 'upload' && $button.closest('.media-modal').length > 0;
         const form = new FormData();
         form.append('action', 'sp_webp_replace_attachment_file');
         form.append('nonce', cfg.nonce || '');
@@ -3597,8 +3637,13 @@
                 return;
             }
 
+            if (inModal) {
+                refreshMediaPreview($button, attachmentId, response.data || {});
+            }
             showMessage(response.data && response.data.message ? response.data.message : 'Attachment file replaced.');
-            window.location.reload();
+            if (!inModal) {
+                window.location.reload();
+            }
         }).fail(function (xhr) {
             showMessage(requestErrorMessage(xhr));
         }).always(function () {

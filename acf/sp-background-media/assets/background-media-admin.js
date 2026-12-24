@@ -21,9 +21,24 @@
 		window.setTimeout(function () { $status.text(message || ''); }, 20);
 	}
 
+	const replacedPreviews = new Map();
+
 	function previewUrl(attachment) {
-		return attachment.url || (attachment.sizes && attachment.sizes.full ? attachment.sizes.full.url : '');
+		return replacedPreviews.get(attachment.id) || attachment.url || (attachment.sizes && attachment.sizes.full ? attachment.sizes.full.url : '');
 	}
+
+	$(document).on('sp-webp-replaced', function (event, id, url) {
+		replacedPreviews.set(id, url);
+		$('[data-sp-background-image-id], [data-sp-background-poster-id]').each(function () {
+			if (Number(this.value) !== id) { return; }
+			const $panel = $(this).closest('[data-sp-background-panel]');
+			$(this).attr('data-preview-url', url);
+			if (this.hasAttribute('data-sp-background-poster-id')) {
+				$panel.find('[data-sp-background-poster-preview] img').attr('src', url);
+			}
+			renderPreview($panel);
+		});
+	});
 
 	function emptyMediaPreview(type) {
 		return $('<span>', { class: 'sp-background-field__empty' })

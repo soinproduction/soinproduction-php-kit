@@ -135,6 +135,8 @@ There is no trash/undo for attachments. Never interpret a scan result as proof; 
 
 **Replace file** is available in Media Library rows and attachment fields for users with both `upload_files` and `edit_post` for that attachment. It supports GIF, JPEG, PNG, SVG and WebP. The replacement MIME must normally match the current MIME (with `image/jpg` treated as JPEG), while an existing WebP attachment also accepts PNG or JPEG and converts it to WebP using the configured quality. This preserves the existing filename and URL.
 
+In the editor media picker, replacement refreshes the preview without reloading the page or discarding unsaved edits. The file changes immediately everywhere the attachment is used.
+
 The upload must be a real PHP upload, readable, under `wp_max_upload_size()` and a valid raster image; SVG is limited to a basic `<svg` presence check, not a full security sanitizer. Site-wide SVG upload security remains the responsibility of the SVG module/policy.
 
 Replacement flow:

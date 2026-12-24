@@ -17,6 +17,15 @@ assert.ok(match, 'replace admin script must be embedded in the WebP module');
 
 const alerts = [];
 const requests = [];
+let reloads = 0;
+let modal = false;
+let refreshed = null;
+const model = {url: 'https://example.test/image.webp', title: 'Local edit'};
+const view = {
+    find() { return this; },
+    attr() { return this; },
+    text() { return this; },
+};
 let clickHandler = null;
 let lastInput = null;
 
@@ -38,6 +47,9 @@ function button(mime = 'image/webp') {
         },
         attr(name) {
             return name === 'data-attachment-mime' ? this.mime : null;
+        },
+        closest(selector) {
+            return selector === '.media-modal' ? {length: Number(modal)} : view;
         },
         hasClass() {
             return false;
@@ -61,6 +73,9 @@ function button(mime = 'image/webp') {
 function jquery(target) {
     if (target === document) {
         return {
+            trigger(name, args) {
+                if (name === 'sp-webp-replaced') refreshed = args;
+            },
             on(event, selector, handler) {
                 if (event === 'click' && selector === '.sp-webp-replace-trigger') {
                     clickHandler = handler;
@@ -69,7 +84,7 @@ function jquery(target) {
         };
     }
 
-    return target;
+    return typeof target === 'string' ? view : target;
 }
 
 jquery.ajax = function ajax(options) {
@@ -144,7 +159,18 @@ const window = {
         return true;
     },
     location: {
-        reload() {},
+        reload() { reloads++; },
+    },
+    wp: {
+        media: {
+            attachment(id) {
+                assert.strictEqual(id, 530);
+                return {
+                    set(values) { Object.assign(model, values); },
+                    get(key) { return model[key]; },
+                };
+            },
+        },
     },
 };
 
@@ -153,6 +179,7 @@ vm.runInNewContext(match[1], {
     FormData: FormDataMock,
     jQuery: jquery,
     JSON,
+    URL,
     Math,
     Number,
     String,
@@ -189,7 +216,7 @@ lastInput.choose({name: 'replacement.webp', type: 'image/webp', size: 1024});
 requests[1].callbacks.fail({status: 403, responseText: '-1'});
 assert.strictEqual(
     alerts.pop(),
-    'The security check expired. Reload the Media Library page and try again.',
+    'The security check expired. Save your edits, reload the page and try again.',
     'expired nonce response must be actionable'
 );
 
@@ -222,4 +249,21 @@ lastInput.choose({name: 'large.webp', type: 'image/webp', size: 2 * 1024 * 1024}
 assert.strictEqual(requests.length, requestCount + 1, 'oversized replacement must be rejected before AJAX');
 assert.strictEqual(alerts.pop(), 'The replacement file is too large. Maximum upload size: 1 MB.');
 
-console.log('WebP replace JS: 14 checks passed.');
+requests[requestCount].callbacks.done({success: true, data: {}});
+assert.strictEqual(reloads, 1, 'standalone media list should still reload');
+
+modal = true;
+clickHandler.call(webpButton, {preventDefault() {}});
+lastInput.choose({name: 'new.jpg', type: 'image/jpeg', size: 512});
+modal = false; // Closing the frame during the upload must not discard editor changes.
+requests[requestCount + 1].callbacks.done({success: true, data: {
+    image: {width: 480, height: 320}, preview_url: '/thumbnail.webp?sp-replaced=1',
+}});
+assert.strictEqual(reloads, 1, 'a replacement from a media modal must not reload the editor');
+assert.strictEqual(model.width, 480);
+assert.strictEqual(model.title, 'Local edit');
+assert.strictEqual(model.url, 'https://example.test/image.webp');
+assert.strictEqual(refreshed[0], 530);
+assert.ok(refreshed[1].startsWith(model.url + '?sp-replaced='));
+
+console.log('WebP replace JS: checks passed.');

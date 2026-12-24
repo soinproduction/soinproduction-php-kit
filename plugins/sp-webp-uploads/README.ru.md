@@ -135,6 +135,8 @@ Trash/undo нет. Preview, URL, context и application behavior проверя�
 
 **Replace file** доступен в строках Media Library и attachment fields пользователю с `upload_files` и `edit_post` для конкретного attachment. Formats: GIF/JPEG/PNG/SVG/WebP. Обычно replacement MIME обязан совпадать с current MIME (`image/jpg` считается JPEG), но существующий WebP attachment также принимает PNG или JPEG и конвертирует его в WebP с настроенным quality. Так сохраняются filename и URL.
 
+В окне выбора медиа в редакторе замена обновляет превью без перезагрузки страницы. Несохранённые правки остаются в редакторе. Замена самого файла сразу действует во всех местах, где используется вложение.
+
 Файл должен быть реальным PHP upload, readable, меньше `wp_max_upload_size()`. Raster проверяется `getimagesize`; SVG — только наличием `<svg`, это не полноценный security sanitizer. За общую безопасность загрузки SVG по-прежнему отвечает site-wide SVG module/policy.
 
 Flow:
