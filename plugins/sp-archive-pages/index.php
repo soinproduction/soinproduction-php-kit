@@ -375,6 +375,13 @@
 						$taxonomies = fa_get_public_archive_taxonomies( $pt_name );
 						$labels     = array_count_values( wp_list_pluck( $taxonomies, 'label' ) );
 						$choice     = $url_taxonomies[ $pt_name ] ?? '';
+						$options    = [ '' => 'Automatic', ':none' => 'No taxonomy' ];
+						if ( ! isset( $options[ $choice ] ) && ! isset( $taxonomies[ $choice ] ) ) {
+							$options[ $choice ] = 'Unavailable (' . $choice . ')';
+						}
+						foreach ( $taxonomies as $name => $taxonomy ) {
+							$options[ $name ] = $labels[ $taxonomy->label ] > 1 ? $taxonomy->label . ' (' . $name . ')' : $taxonomy->label;
+						}
 						$toggle_id  = 'individual-archive-' . sanitize_html_class( (string) $pt_name );
 						?>
 						<tr>
@@ -394,21 +401,19 @@
 								</label>
 							</td>
 							<td>
-								<label>
-									<span class="sp-cpt-archives__label">URL taxonomy</span>
-									<select name="url_taxonomies[<?= esc_attr( $pt_name ); ?>]" aria-label="URL taxonomy for <?= esc_attr( $pt->label ); ?>" data-url-taxonomy>
-										<option value="" <?= $taxonomies ? 'data-term' : ''; ?> <?= selected( $choice, '', false ); ?>>Automatic</option>
-										<option value=":none" <?= selected( $choice, ':none', false ); ?>>No taxonomy</option>
-										<?php if ( $choice !== '' && $choice !== ':none' && ! isset( $taxonomies[ $choice ] ) ) : ?>
-											<option selected value="<?= esc_attr( $choice ); ?>">Unavailable (<?= esc_html( $choice ); ?>)</option>
-										<?php endif; ?>
-										<?php foreach ( $taxonomies as $name => $taxonomy ) : ?>
-											<option data-term title="<?= esc_attr( $name ); ?>" value="<?= esc_attr( $name ); ?>" <?= selected( $choice, $name, false ); ?>>
-												<?= esc_html( $labels[ $taxonomy->label ] > 1 ? $taxonomy->label . ' (' . $name . ')' : $taxonomy->label ); ?>
-											</option>
-										<?php endforeach; ?>
-									</select>
-								</label>
+								<span class="sp-cpt-archives__label">URL taxonomy</span>
+								<div class="sp-cpt-archives__segments" role="radiogroup" aria-label="URL taxonomy for <?= esc_attr( $pt->label ); ?>" data-url-taxonomy>
+									<?php foreach ( $options as $name => $label ) :
+										$has_term = $name === '' ? ! empty( $taxonomies ) : isset( $taxonomies[ $name ] );
+										?>
+										<label title="<?= esc_attr( $taxonomies[ $name ]->name ?? $label ); ?>">
+											<input type="radio" name="url_taxonomies[<?= esc_attr( $pt_name ); ?>]"
+												value="<?= esc_attr( $name ); ?>" <?= $has_term ? 'data-term' : ''; ?>
+												<?= checked( $choice, $name, false ); ?>>
+											<span><?= esc_html( $label ); ?></span>
+										</label>
+									<?php endforeach; ?>
+								</div>
 							</td>
 							<td class="sp-cpt-archives__pattern">
 								<output aria-label="URL pattern for <?= esc_attr( $pt->label ); ?>"></output>

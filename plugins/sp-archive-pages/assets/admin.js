@@ -9,9 +9,8 @@
 
 		function updatePattern() {
 			const selectedPage = page.selectedOptions[0];
-			const selectedTaxonomy = taxonomy.selectedOptions[0];
+			const selectedTaxonomy = taxonomy.querySelector('input:checked');
 			page.title = selectedPage?.textContent.trim() || '';
-			taxonomy.title = selectedTaxonomy?.title || selectedTaxonomy?.textContent.trim() || '';
 			const base = selectedPage?.dataset.path;
 			const term = selectedTaxonomy?.hasAttribute('data-term');
 			pattern.textContent = base
