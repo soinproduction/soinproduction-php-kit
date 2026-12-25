@@ -24,6 +24,7 @@
 		}
 
 		$style      = __DIR__ . '/assets/admin.css';
+		$script     = __DIR__ . '/assets/admin.js';
 		$module_url = \SoinProduction\Kit\Bootstrapper::pathToUrl( __DIR__ );
 		if ( $module_url === '' ) {
 			return;
@@ -34,6 +35,13 @@
 			trailingslashit( $module_url ) . 'assets/admin.css',
 			wp_style_is( 'sp-admin-ui', 'registered' ) ? [ 'sp-admin-ui' ] : [],
 			is_file( $style ) ? (string) filemtime( $style ) : null
+		);
+		wp_enqueue_script(
+			'sp-archive-pages-admin',
+			trailingslashit( $module_url ) . 'assets/admin.js',
+			[],
+			(string) filemtime( $script ),
+			true
 		);
 	} );
 
@@ -328,88 +336,107 @@
 		$supported_types = get_supported_fake_archive_post_types();
 		$post_types      = get_post_types( [], 'objects' );
 		$pages           = get_pages( $lang !== 'default' ? [ 'lang' => $lang ] : [] );
+		$page_paths = [];
+		foreach ( $pages as $page ) {
+			$page_paths[ $page->ID ] = fa_get_archive_route_base( $page->ID );
+		}
 		?>
-        <div class="wrap sp-cpt-archives sp-admin-page">
+		<div class="wrap sp-cpt-archives sp-admin-page">
 			<header class="sp-admin-header">
 				<div class="sp-admin-header__identity">
 					<span class="sp-admin-header__icon dashicons dashicons-archive" aria-hidden="true"></span>
 					<div class="sp-admin-header__copy">
 						<h1>CPT Archive Pages<?= $lang !== 'default' ? ' [' . esc_html( $lang ) . ']' : ''; ?></h1>
-						<p>Assign a WordPress page to each custom post type archive.</p>
+						<p>Choose the archive page and URL structure for each post type.</p>
 					</div>
 				</div>
 				<div class="sp-admin-header__actions">
 					<button type="submit" class="button button-primary" form="sp-cpt-archives-settings">Save changes</button>
 				</div>
 			</header>
-            <form id="sp-cpt-archives-settings" method="post" class="sp-admin-card">
+			<form id="sp-cpt-archives-settings" method="post" class="sp-admin-card">
 				<?php wp_nonce_field( 'save_fake_archives', 'fake_archives_nonce' ); ?>
-				<div class="sp-admin-card__header"><h2>Archive assignments</h2></div>
-				<p class="description">Automatic uses the first public taxonomy with an assigned term. Select a taxonomy to use only its terms in single post URLs. If no term is assigned, the post slug follows the archive path directly.</p>
-                <table class="form-table">
+				<table class="sp-cpt-archives__table" aria-label="Archive assignments" data-suffix="<?= esc_attr( user_trailingslashit( 'post', 'single' ) === 'post/' ? '/' : '' ); ?>">
+					<thead>
+						<tr>
+							<th scope="col">Post type</th>
+							<th scope="col">Archive page</th>
+							<th scope="col">URL taxonomy</th>
+							<th scope="col" class="sp-cpt-archives__pattern">URL pattern</th>
+							<th scope="col">Allow overrides</th>
+						</tr>
+					</thead>
+					<tbody>
 					<?php foreach ( $supported_types as $pt_name ) :
 						if ( ! isset( $post_types[ $pt_name ] ) ) {
 							continue;
 						}
 						$pt         = $post_types[ $pt_name ];
 						$taxonomies = fa_get_public_archive_taxonomies( $pt_name );
+						$labels     = array_count_values( wp_list_pluck( $taxonomies, 'label' ) );
 						$choice     = $url_taxonomies[ $pt_name ] ?? '';
+						$toggle_id  = 'individual-archive-' . sanitize_html_class( (string) $pt_name );
 						?>
-                        <tr>
-                            <th scope="row"><?= esc_html( $pt->label ); ?></th>
-                            <td>
-								<div class="sp-cpt-archives__assignment">
-									<label class="sp-cpt-archives__field">
-										<strong>Archive page</strong>
-										<select name="fake_archives[<?= esc_attr( $pt_name ); ?>]">
-											<option value="">— Not selected —</option>
-											<?php foreach ( $pages as $page ) : ?>
-												<option value="<?= esc_attr( $page->ID ); ?>"
-													<?= selected( (int) ( $fake_archives[ $pt_name ] ?? 0 ), (int) $page->ID, false ); ?>>
-													<?= esc_html( $page->post_title ); ?>
-												</option>
-											<?php endforeach; ?>
-										</select>
-									</label>
-									<label class="sp-cpt-archives__field">
-										<strong>Single URL taxonomy</strong>
-										<select name="url_taxonomies[<?= esc_attr( $pt_name ); ?>]">
-											<option value="" <?= selected( $choice, '', false ); ?>>Automatic</option>
-											<option value=":none" <?= selected( $choice, ':none', false ); ?>>No taxonomy</option>
-											<?php if ( $choice !== '' && $choice !== ':none' && ! isset( $taxonomies[ $choice ] ) ) : ?>
-												<option selected value="<?= esc_attr( $choice ); ?>">Unavailable (<?= esc_html( $choice ); ?>)</option>
-											<?php endif; ?>
-											<?php foreach ( $taxonomies as $name => $taxonomy ) : ?>
-												<option value="<?= esc_attr( $name ); ?>" <?= selected( $choice, $name, false ); ?>>
-													<?= esc_html( $taxonomy->label . ' (' . $name . ')' ); ?>
-												</option>
-											<?php endforeach; ?>
-										</select>
-									</label>
-									<div class="sp-cpt-archives__toggle">
-										<span class="sp-cpt-archives__toggle-copy">
-											<strong>Individual archive pages</strong>
-											<small>Allow every entry to override the default archive page.</small>
-										</span>
-										<?php $toggle_id = 'individual-archive-' . sanitize_html_class( (string) $pt_name ); ?>
-										<label class="sp-favorite-ios-toggle" for="<?= esc_attr( $toggle_id ); ?>">
-											<input
-												type="checkbox"
-												id="<?= esc_attr( $toggle_id ); ?>"
-												name="individual_archives[<?= esc_attr( $pt_name ); ?>]"
-												value="1"
-												<?= checked( ! empty( $individual_archives[ $pt_name ] ), true, false ); ?>
-											>
-											<span class="sp-favorite-ios-track"><span class="sp-favorite-ios-thumb"></span></span>
-										</label>
-									</div>
-								</div>
-                            </td>
-                        </tr>
+						<tr>
+							<th scope="row"><?= esc_html( $pt->label ); ?></th>
+							<td>
+								<label>
+									<span class="sp-cpt-archives__label">Archive page</span>
+									<select name="fake_archives[<?= esc_attr( $pt_name ); ?>]" aria-label="Archive page for <?= esc_attr( $pt->label ); ?>" data-archive-page>
+										<option value="">— Not selected —</option>
+										<?php foreach ( $pages as $page ) : ?>
+											<option value="<?= esc_attr( $page->ID ); ?>" data-path="<?= esc_attr( $page_paths[ $page->ID ] ); ?>"
+												<?= selected( (int) ( $fake_archives[ $pt_name ] ?? 0 ), (int) $page->ID, false ); ?>>
+												<?= esc_html( $page->post_title ); ?>
+											</option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+							</td>
+							<td>
+								<label>
+									<span class="sp-cpt-archives__label">URL taxonomy</span>
+									<select name="url_taxonomies[<?= esc_attr( $pt_name ); ?>]" aria-label="URL taxonomy for <?= esc_attr( $pt->label ); ?>" data-url-taxonomy>
+										<option value="" <?= $taxonomies ? 'data-term' : ''; ?> <?= selected( $choice, '', false ); ?>>Automatic</option>
+										<option value=":none" <?= selected( $choice, ':none', false ); ?>>No taxonomy</option>
+										<?php if ( $choice !== '' && $choice !== ':none' && ! isset( $taxonomies[ $choice ] ) ) : ?>
+											<option selected value="<?= esc_attr( $choice ); ?>">Unavailable (<?= esc_html( $choice ); ?>)</option>
+										<?php endif; ?>
+										<?php foreach ( $taxonomies as $name => $taxonomy ) : ?>
+											<option data-term title="<?= esc_attr( $name ); ?>" value="<?= esc_attr( $name ); ?>" <?= selected( $choice, $name, false ); ?>>
+												<?= esc_html( $labels[ $taxonomy->label ] > 1 ? $taxonomy->label . ' (' . $name . ')' : $taxonomy->label ); ?>
+											</option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+							</td>
+							<td class="sp-cpt-archives__pattern">
+								<output aria-label="URL pattern for <?= esc_attr( $pt->label ); ?>"></output>
+							</td>
+							<td>
+								<label class="sp-cpt-archives__override" for="<?= esc_attr( $toggle_id ); ?>">
+									<span class="sp-cpt-archives__label">Allow overrides</span>
+									<span class="sp-favorite-ios-toggle">
+										<input type="checkbox" id="<?= esc_attr( $toggle_id ); ?>"
+											aria-label="Allow overrides for <?= esc_attr( $pt->label ); ?>"
+											name="individual_archives[<?= esc_attr( $pt_name ); ?>]" value="1"
+											<?= checked( ! empty( $individual_archives[ $pt_name ] ), true, false ); ?>>
+										<span class="sp-favorite-ios-track"><span class="sp-favorite-ios-thumb"></span></span>
+									</span>
+								</label>
+							</td>
+						</tr>
 					<?php endforeach; ?>
-                </table>
-            </form>
-        </div>
+					</tbody>
+				</table>
+				<details class="sp-cpt-archives__help">
+					<summary>How do these settings affect URLs?</summary>
+					<p><strong>Automatic</strong> uses the first public taxonomy with a term assigned to the post. Choose a specific taxonomy to use only its terms.</p>
+					<p><strong>{term}</strong> includes parent terms. If the post has no matching term or you choose <strong>No taxonomy</strong>, the post slug follows the archive path directly.</p>
+					<p><strong>Allow overrides</strong> lets editors choose a different archive page for individual posts. Changing archive settings can change existing URLs.</p>
+				</details>
+			</form>
+		</div>
 		<?php
 	}
 

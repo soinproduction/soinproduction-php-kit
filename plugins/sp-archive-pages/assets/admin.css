@@ -1,49 +1,99 @@
-.sp-cpt-archives__assignment {
-	display: flex;
-	align-items: center;
-	gap: 16px 24px;
-	flex-wrap: wrap;
+.sp-cpt-archives > form {
+	container-type: inline-size;
 }
 
-.sp-cpt-archives__field {
-	display: grid;
-	flex: 1 1 240px;
-	gap: 6px;
-	min-width: 0;
-	max-width: 340px;
-}
-
-.sp-cpt-archives__field select {
+.sp-cpt-archives__table {
 	width: 100%;
-	max-width: 100%;
-	text-overflow: ellipsis;
-}
-
-.sp-cpt-archives__toggle {
-	display: flex;
-	flex: 1 1 310px;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	max-width: 560px;
-}
-
-.sp-cpt-archives__toggle-copy {
-	display: grid;
-	gap: 3px;
-}
-
-.sp-cpt-archives__toggle-copy strong {
-	color: var(--sp-admin-text, #1d2327);
+	table-layout: fixed;
+	border-collapse: collapse;
+	text-align: left;
 	font-size: 13px;
 }
 
-.sp-cpt-archives__toggle-copy small {
-	color: var(--sp-admin-muted, #646970);
+.sp-cpt-archives__table :is(th, td) {
+	padding: 11px 10px;
+	border-bottom: 1px solid var(--sp-admin-border, #e7eaee);
+	vertical-align: middle;
+	overflow-wrap: anywhere;
+}
+
+.sp-cpt-archives__table thead th {
+	padding-block: 0 14px;
+	color: var(--sp-admin-muted, #525b66);
+	font-weight: 600;
+}
+
+.sp-cpt-archives__table tr > :first-child {
+	width: 14%;
+	padding-left: 0;
+}
+
+.sp-cpt-archives__table tr > :last-child {
+	width: 124px;
+	padding-right: 0;
+	text-align: center;
+}
+
+.sp-cpt-archives__table tbody th {
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.sp-cpt-archives__table tbody tr:focus-within {
+	background: var(--sp-admin-surface-subtle, #f8fafc);
+}
+
+.sp-cpt-archives__table label {
+	display: block;
+}
+
+.sp-cpt-archives .sp-cpt-archives__table select {
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	margin: 0;
+	padding-right: 32px;
+	text-overflow: ellipsis;
+}
+
+.sp-cpt-archives__table output {
+	color: var(--sp-admin-muted, #525b66);
+	font: 12px/1.5 ui-monospace, monospace;
+	overflow-wrap: anywhere;
+}
+
+.sp-cpt-archives__label,
+.sp-cpt-archives__table:not(.has-patterns) .sp-cpt-archives__pattern {
+	display: none;
+}
+
+.sp-cpt-archives__table .sp-cpt-archives__override {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 42px;
+}
+
+.sp-cpt-archives__help {
+	margin-top: 16px;
+	color: var(--sp-admin-muted, #525b66);
+}
+
+.sp-cpt-archives__help summary {
+	cursor: pointer;
+	width: fit-content;
+	color: var(--sp-admin-accent, #3858e9);
+	font-weight: 600;
+}
+
+.sp-cpt-archives__help p {
+	max-width: 74ch;
+	margin: 12px 0 0;
 }
 
 .sp-favorite-ios-toggle {
 	display: inline-block;
+	flex: none;
 	position: relative;
 	cursor: pointer;
 }
@@ -90,17 +140,75 @@
 	outline-offset: 2px;
 }
 
-@media (max-width: 782px) {
-	.sp-cpt-archives__assignment {
-		align-items: flex-start;
-		flex-direction: column;
-		gap: 16px;
+@container (min-width: 761px) and (max-width: 1000px) {
+	.sp-cpt-archives__table :is(th, td) {
+		padding-inline: 6px;
 	}
 
-	.sp-cpt-archives__field,
-	.sp-cpt-archives__toggle {
-		flex: none;
-		max-width: none;
-		width: 100%;
+	.sp-cpt-archives__table tr > :last-child {
+		width: 96px;
+	}
+}
+
+@container (max-width: 760px) {
+	.sp-cpt-archives__table,
+	.sp-cpt-archives__table tbody {
+		display: block;
+	}
+
+	.sp-cpt-archives__table thead {
+		display: none;
+	}
+
+	.sp-cpt-archives__table tbody tr {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px 16px;
+		align-items: center;
+		padding: 14px 0;
+		border-bottom: 1px solid var(--sp-admin-border, #e7eaee);
+	}
+
+	.sp-cpt-archives__table tbody tr:first-child {
+		padding-top: 0;
+	}
+
+	.sp-cpt-archives__table tbody tr > :is(th:first-child, td, td:last-child) {
+		width: auto;
+		padding: 0;
+		border: 0;
+		text-align: left;
+	}
+
+	.sp-cpt-archives__table tbody th {
+		grid-column: 1 / -1;
+		font-size: 16px;
+	}
+
+	.sp-cpt-archives__label {
+		display: block;
+		margin-bottom: 4px;
+		color: var(--sp-admin-muted, #525b66);
+		font-size: 12px;
+		font-weight: 600;
+	}
+
+	.sp-cpt-archives__table .sp-cpt-archives__override {
+		justify-content: flex-end;
+		gap: 12px;
+	}
+
+	.sp-cpt-archives__override .sp-cpt-archives__label {
+		margin: 0;
+	}
+}
+
+@container (max-width: 520px) {
+	.sp-cpt-archives__table tbody tr {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sp-cpt-archives__table .sp-cpt-archives__override {
+		justify-content: space-between;
 	}
 }
