@@ -1,17 +1,27 @@
 .sp-cpt-archives__assignment {
 	display: flex;
 	align-items: center;
-	gap: 28px;
+	gap: 16px 24px;
 	flex-wrap: wrap;
 }
 
-.sp-cpt-archives__assignment > select {
-	min-width: 240px;
+.sp-cpt-archives__field {
+	display: grid;
+	flex: 1 1 240px;
+	gap: 6px;
+	min-width: 0;
+	max-width: 340px;
+}
+
+.sp-cpt-archives__field select {
+	width: 100%;
+	max-width: 100%;
+	text-overflow: ellipsis;
 }
 
 .sp-cpt-archives__toggle {
 	display: flex;
-	flex: 1 1 420px;
+	flex: 1 1 310px;
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
@@ -87,7 +97,10 @@
 		gap: 16px;
 	}
 
-	.sp-cpt-archives__assignment > select {
+	.sp-cpt-archives__field,
+	.sp-cpt-archives__toggle {
+		flex: none;
+		max-width: none;
 		width: 100%;
 	}
 }

@@ -251,6 +251,31 @@
 	}
 
 
+	/** A missing setting keeps automatic selection. ":none" cannot collide with a taxonomy key. */
+	function fa_get_url_taxonomies_for_language( string $lang ): array {
+		$map = get_option( 'custom_fake_archives_url_taxonomies_' . sanitize_key( $lang ), [] );
+
+		return is_array( $map ) ? array_filter( $map, 'is_string' ) : [];
+	}
+
+	function fa_update_url_taxonomies( string $lang, array $input ): void {
+		$map = fa_get_url_taxonomies_for_language( $lang );
+		foreach ( get_supported_fake_archive_post_types() as $post_type ) {
+			$choice = $input[ $post_type ] ?? null;
+			if ( ! is_string( $choice ) ) {
+				continue;
+			}
+
+			if ( $choice === '' ) {
+				unset( $map[ $post_type ] );
+			} elseif ( $choice === ':none' || isset( fa_get_public_archive_taxonomies( $post_type )[ $choice ] ) ) {
+				$map[ $post_type ] = $choice;
+			}
+		}
+
+		update_option( 'custom_fake_archives_url_taxonomies_' . sanitize_key( $lang ), $map );
+	}
+
 	function render_fake_archives_settings_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -288,6 +313,9 @@
 
 			update_option( 'custom_fake_archives_' . $lang, $san );
 			update_option( fa_individual_archive_option_name( $lang ), $individual );
+			if ( isset( $_POST['url_taxonomies'] ) && is_array( $_POST['url_taxonomies'] ) ) {
+				fa_update_url_taxonomies( $lang, wp_unslash( $_POST['url_taxonomies'] ) );
+			}
 			fa_schedule_rewrite_flush();
 			echo '<div class="updated"><p>Saved successfully.</p></div>';
 		}
@@ -295,6 +323,7 @@
 		$fake_archives       = get_option( 'custom_fake_archives_' . $lang, [] );
 		$fake_archives       = is_array( $fake_archives ) ? $fake_archives : [];
 		$individual_archives = fa_get_individual_archive_map_for_current_lang();
+		$url_taxonomies      = fa_get_url_taxonomies_for_language( $lang );
 
 		$supported_types = get_supported_fake_archive_post_types();
 		$post_types      = get_post_types( [], 'objects' );
@@ -316,25 +345,47 @@
             <form id="sp-cpt-archives-settings" method="post" class="sp-admin-card">
 				<?php wp_nonce_field( 'save_fake_archives', 'fake_archives_nonce' ); ?>
 				<div class="sp-admin-card__header"><h2>Archive assignments</h2></div>
+				<p class="description">Automatic uses the first public taxonomy with an assigned term. Select a taxonomy to use only its terms in single post URLs. If no term is assigned, the post slug follows the archive path directly.</p>
                 <table class="form-table">
 					<?php foreach ( $supported_types as $pt_name ) :
 						if ( ! isset( $post_types[ $pt_name ] ) ) {
 							continue;
 						}
-						$pt = $post_types[ $pt_name ]; ?>
+						$pt         = $post_types[ $pt_name ];
+						$taxonomies = fa_get_public_archive_taxonomies( $pt_name );
+						$choice     = $url_taxonomies[ $pt_name ] ?? '';
+						?>
                         <tr>
                             <th scope="row"><?= esc_html( $pt->label ); ?></th>
                             <td>
 								<div class="sp-cpt-archives__assignment">
-                                <select name="fake_archives[<?= esc_attr( $pt_name ); ?>]">
-                                    <option value="">— Not selected —</option>
-									<?php foreach ( $pages as $page ) : ?>
-                                        <option value="<?= esc_attr( $page->ID ); ?>"
-											<?= selected( (int) ( $fake_archives[ $pt_name ] ?? 0 ), (int) $page->ID, false ); ?>>
-											<?= esc_html( $page->post_title ); ?>
-                                        </option>
-									<?php endforeach; ?>
-                                </select>
+									<label class="sp-cpt-archives__field">
+										<strong>Archive page</strong>
+										<select name="fake_archives[<?= esc_attr( $pt_name ); ?>]">
+											<option value="">— Not selected —</option>
+											<?php foreach ( $pages as $page ) : ?>
+												<option value="<?= esc_attr( $page->ID ); ?>"
+													<?= selected( (int) ( $fake_archives[ $pt_name ] ?? 0 ), (int) $page->ID, false ); ?>>
+													<?= esc_html( $page->post_title ); ?>
+												</option>
+											<?php endforeach; ?>
+										</select>
+									</label>
+									<label class="sp-cpt-archives__field">
+										<strong>Single URL taxonomy</strong>
+										<select name="url_taxonomies[<?= esc_attr( $pt_name ); ?>]">
+											<option value="" <?= selected( $choice, '', false ); ?>>Automatic</option>
+											<option value=":none" <?= selected( $choice, ':none', false ); ?>>No taxonomy</option>
+											<?php if ( $choice !== '' && $choice !== ':none' && ! isset( $taxonomies[ $choice ] ) ) : ?>
+												<option selected value="<?= esc_attr( $choice ); ?>">Unavailable (<?= esc_html( $choice ); ?>)</option>
+											<?php endif; ?>
+											<?php foreach ( $taxonomies as $name => $taxonomy ) : ?>
+												<option value="<?= esc_attr( $name ); ?>" <?= selected( $choice, $name, false ); ?>>
+													<?= esc_html( $taxonomy->label . ' (' . $name . ')' ); ?>
+												</option>
+											<?php endforeach; ?>
+										</select>
+									</label>
 									<div class="sp-cpt-archives__toggle">
 										<span class="sp-cpt-archives__toggle-copy">
 											<strong>Individual archive pages</strong>
@@ -831,7 +882,15 @@
 			return null;
 		}
 
+		$choice = fa_get_url_taxonomies_for_language( fa_get_post_language( $post ) )[ $post->post_type ] ?? '';
+		if ( $choice === ':none' ) {
+			return null;
+		}
+
 		foreach ( fa_get_public_archive_taxonomies( (string) $post->post_type ) as $taxonomy_name => $taxonomy ) {
+			if ( $choice !== '' && $choice !== $taxonomy_name ) {
+				continue;
+			}
 			$terms = get_the_terms( (int) $post->ID, $taxonomy_name );
 			if ( ! is_array( $terms ) || ! $terms ) {
 				continue;

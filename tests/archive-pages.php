@@ -61,6 +61,7 @@ $GLOBALS['fa_test_languages'] = [10 => 'fr', 11 => 'en', 20 => 'fr', 21 => 'en',
 $GLOBALS['fa_test_terms'] = [
 	101 => new WP_Term(101, 'book_category', 'fiction'),
 	102 => new WP_Term(102, 'book_category', 'genre', 101),
+	103 => new WP_Term(103, 'publisher', 'press'),
 ];
 $GLOBALS['fa_test_permalinks'] = [
 	10 => 'https://example.test/fr/livres/',
@@ -114,6 +115,11 @@ function get_option(string $name, $default = false)
 	return $GLOBALS['fa_test_options'][$name] ?? $default;
 }
 
+function update_option(string $name, $value): void
+{
+	$GLOBALS['fa_test_options'][$name] = $value;
+}
+
 function get_post($post): ?WP_Post
 {
 	if ($post instanceof WP_Post) {
@@ -156,7 +162,14 @@ function get_object_taxonomies(string $postType, string $output = 'names'): arra
 		'hierarchical'       => true,
 	];
 
-	return $output === 'objects' ? ['book_category' => $taxonomy] : ['book_category'];
+	$publisher = clone $taxonomy;
+	$publisher->name = $publisher->query_var = 'publisher';
+	$private = clone $taxonomy;
+	$private->name = 'internal';
+	$private->public = false;
+	$taxonomies = ['book_category' => $taxonomy, 'publisher' => $publisher, 'internal' => $private];
+
+	return $output === 'objects' ? $taxonomies : array_keys($taxonomies);
 }
 
 function get_term_by(string $field, string $value, string $taxonomy)
@@ -178,6 +191,10 @@ function get_term(int $termId, string $taxonomy)
 
 function get_the_terms(int $postId, string $taxonomy)
 {
+	if ($postId === 30 && $taxonomy === 'publisher' && isset($GLOBALS['fa_test_terms'][103])) {
+		return [$GLOBALS['fa_test_terms'][103]];
+	}
+
 	return $postId === 30 && $taxonomy === 'book_category'
 		? [$GLOBALS['fa_test_terms'][102]]
 		: false;
@@ -295,6 +312,32 @@ $checks = [
 	'categorized single route resolves to its post'      => $singleRoutePostId === 30,
 	'parsed single query uses ID without a path name'     => ($parsedSingle->query_vars['p'] ?? '') === '30' && !isset($parsedSingle->query_vars['name']),
 ];
+
+fa_update_url_taxonomies('fr', ['book' => 'publisher', 'unsupported' => ':none']);
+$checks['only supported post types are saved'] = fa_get_url_taxonomies_for_language('fr') === ['book' => 'publisher'];
+$checks['specific taxonomy overrides the first'] = fa_get_primary_archive_term_for_post(30)?->term_id === 103;
+$checks['selected taxonomy is used for permalinks'] = apply_filters('post_type_link', '', get_post(30), false) === 'https://example.test/fr/livres/selection/press/example/';
+$checks['selected taxonomy route resolves'] = fa_resolve_archive_single_post_id_from_path('fr/livres/selection/press/example', 'book') === 30;
+$checks['prior single path no longer resolves'] = fa_resolve_archive_single_post_id_from_path('fr/livres/selection/fiction/genre/example', 'book') === 0;
+
+foreach (['internal', 'unknown', ['publisher'], null] as $invalid) {
+	fa_update_url_taxonomies('fr', ['book' => $invalid]);
+}
+$checks['invalid updates preserve the selection'] = fa_get_url_taxonomies_for_language('fr') === ['book' => 'publisher'];
+unset($GLOBALS['fa_test_terms'][103]);
+$checks['no term never falls back to a different taxonomy'] = fa_get_archive_single_route_path(30) === 'fr/livres/selection/example';
+
+fa_update_url_taxonomies('fr', ['book' => ':none']);
+$checks['no taxonomy omits the breadcrumb term'] = fa_get_primary_archive_term_for_post(30) === null;
+$checks['flat URL resolves below an individual archive'] = fa_resolve_archive_single_post_id_from_path('fr/livres/selection/example', 'book') === 30;
+$checks['term archives remain routable'] = (fa_resolve_archive_taxonomy_route_from_path('books/fiction/genre', 'book')['taxonomy'] ?? '') === 'book_category';
+$GLOBALS['fa_test_languages'][30] = 'en';
+$checks['post language controls selection independently of request language'] = fa_get_primary_archive_term_for_post(30)?->term_id === 102;
+$GLOBALS['fa_test_languages'][30] = 'fr';
+fa_update_url_taxonomies('fr', ['book' => '']);
+$checks['automatic restores the original hierarchy'] = fa_get_archive_single_route_path(30) === 'fr/livres/selection/fiction/genre/example';
+fa_update_url_taxonomies('fr', ['book' => 'book_category']);
+$checks['explicit taxonomy preserves parents'] = fa_get_primary_archive_term_path_for_post(30) === 'fiction/genre';
 
 $GLOBALS['fa_test_meta'][30]['_fa_archive_page_id'] = 21;
 $checks['cross-language individual page is rejected'] = fa_get_archive_page_for_post(30)?->ID === 10;

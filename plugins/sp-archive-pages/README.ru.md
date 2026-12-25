@@ -6,13 +6,15 @@
 
 Откройте **Settings → CPT Archives** и назначьте страницу каждому поддерживаемому post type. Включите **Individual archive pages**, если отдельным записям этого типа нужны разные URL bases. Настройка хранится отдельно для каждого языка WPML/Polylang.
 
+**Single URL taxonomy** задаёт таксономию для адресов записей каждого типа в текущем языке. **Automatic** сохраняет прежний порядок публичных таксономий. Можно выбрать конкретную таксономию или **No taxonomy** для адресов вида `archive/post/`. Если у записи нет выбранного термина или таксономия недоступна, адрес тоже будет коротким. Архивы терминов останутся доступны. Изменение настройки может поменять существующие ссылки.
+
 ## Как Это Работает
 
 - ID выбранной страницы хранится в WordPress options; при наличии multilingual integration используются language-aware keys.
 - `get_fake_archive_page()` отдаёт назначенную страницу templates и helpers.
 - Назначенная страница получает видимый post state и защищается от trash/delete.
 - Archive и публичные taxonomy permalinks используют иерархию и язык выбранной страницы как URL base.
-- Single permalinks строятся как `archive / первая публичная категория / post`; parent hierarchy категории сохраняется.
+- В адрес записи входят выбранный термин и его родительские термины.
 - Для включённого post type каждая запись получает metabox **Archive Page**; выбранная там опубликованная page переопределяет общий archive только для этой записи.
 - Явные rewrite rules регистрируются для каждого языкового assignment; `parse_request` сохраняет реальные child-page routes при конфликте.
 - Запись открывается только под собственным назначенным base; тот же slug под чужим individual base возвращает 404.
@@ -41,7 +43,7 @@ Default фильтра `fake_archive_supported_post_types` берётся из t
 | Integration | Назначение |
 | --- | --- |
 | `register_taxonomy_args` | Привязывает rewrite base публичной taxonomy к назначенной archive page. |
-| `post_type_link` | Перестраивает single permalink через archive page, первую публичную категорию и slug записи. |
+| `post_type_link` | Перестраивает single permalink через archive page, путь выбранного термина и slug записи. |
 | `parse_request` | Распознаёт archive, taxonomy и categorized single routes и заполняет нужные query vars. |
 | `init` | Регистрирует rewrite rules всех языковых archive bases. |
 | `wp_loaded`, `post_updated` | Обновляет rules после изменения assignment, slug, parent или status. |

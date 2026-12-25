@@ -6,13 +6,15 @@ Maps real WordPress pages to custom post type archives so editors can manage arc
 
 Open **Settings → CPT Archives** and assign a page to each supported post type. Enable **Individual archive pages** when entries of that type may use different URL bases. The setting is stored independently for every WPML/Polylang language.
 
+**Single URL taxonomy** controls the term path for each post type in the current language. **Automatic** keeps the existing order of public taxonomies. Choose a specific taxonomy to use its term and ancestors, or **No taxonomy** for `archive/post/`. A missing term or unavailable selection also gives a flat URL. Taxonomy archives remain available. Changing this setting may change existing links.
+
 ## How It Works
 
 - The selected page ID is stored in WordPress options, with language-aware keys when a multilingual integration is available.
 - `get_fake_archive_page()` exposes the assigned page to templates and helpers.
 - Assigned pages receive a visible post state and are protected from trash/deletion while active.
 - Archive and public taxonomy permalinks use the selected page hierarchy and language as their base.
-- Single permalinks use `archive / first public category / post`; hierarchical category ancestors are preserved.
+- Single permalinks use the selected taxonomy and preserve hierarchical term ancestors.
 - An enabled post type gets an **Archive Page** metabox on every entry. Its selected published page overrides the type-level archive for that entry only.
 - Explicit rewrite rules are registered for every language assignment; `parse_request` preserves real child-page routes when they collide.
 - A post is resolved only below its own assigned base; the same slug below another entry's individual base returns 404.
@@ -41,7 +43,7 @@ The module changes several WordPress layers together:
 | Integration | Purpose |
 | --- | --- |
 | `register_taxonomy_args` | Aligns public taxonomy rewrite bases with the assigned archive page. |
-| `post_type_link` | Rebuilds single permalinks using the archive page, the first public category and the post slug. |
+| `post_type_link` | Rebuilds single permalinks using the archive page, the optional term path and the post slug. |
 | `parse_request` | Recognizes archive, taxonomy and categorized single routes and populates the matching query vars. |
 | `init` | Registers rewrite rules for all assigned language-specific archive bases. |
 | `wp_loaded`, `post_updated` | Refreshes rules after an assignment, slug, parent or status change. |
