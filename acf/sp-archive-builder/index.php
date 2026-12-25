@@ -1786,24 +1786,6 @@ function sp_archive_builder_order_args(array $config): array
     }
 }
 
-/** One query for a formatted slider. Related has already resolved to an ordered selection. */
-function sp_archive_slider_query_args(array $value): array
-{
-    $config = sp_archive_builder_normalize($value);
-    $selected = $config['source_mode'] === 'manual';
-    $args = sp_archive_query_args([
-        'post_type'      => $config['post_type'],
-        'term_scope'     => $config['term_scope'],
-        'post__in'       => $selected ? $config['manual_posts']['ids'] : null,
-        'sort'           => $selected ? 'manual' : $config['order_mode'],
-        'per_page'       => $selected ? -1 : $config['per_page'],
-        'favorite_first' => !$selected && $config['favorite_first'],
-        'lang'           => sp_archive_current_language(),
-    ]);
-    $args['no_found_rows'] = true;
-    return $args;
-}
-
 function sp_archive_builder_query_args($value, array $selected_terms = [], int $paged = 1): array
 {
     $config = sp_archive_builder_normalize($value);
@@ -2358,19 +2340,6 @@ add_action('acf/include_field_types', function (): void {
                 <div class="sp-archive-builder-card__header">
                     <span class="dashicons dashicons-layout" aria-hidden="true"></span>
                     <strong><?= $editor_enabled ? esc_html__('Archive settings', 'acf') : sprintf(esc_html__('Archive Settings (%s)', 'acf'), esc_html($post_type_label)) ?></strong>
-                    <?php if ($editor_enabled && !empty($field['allow_slider'])) : ?>
-                        <div class="sp-archive-editor__mode" role="radiogroup" aria-label="<?= esc_attr__('Display mode', 'acf') ?>">
-                            <span><?= esc_html__('Display mode', 'acf') ?></span>
-                            <div class="sp-archive-builder-card__segmented">
-                                <?php foreach (['grid' => __('Grid', 'acf'), 'slider' => __('Slider', 'acf')] as $mode => $label) : ?>
-                                    <label class="sp-archive-builder-card__segment">
-                                        <input type="radio" name="<?= esc_attr($name) ?>[display_mode]" value="<?= esc_attr($mode) ?>" <?php checked($value['display_mode'] ?? 'grid', $mode); ?>>
-                                        <span><?= esc_html($label) ?></span>
-                                    </label>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                    <?php endif; ?>
                 </div>
 
                 <?php if ($editor_enabled) { sp_archive_editor_render($field, $value, 'before'); } ?>
@@ -2467,10 +2436,7 @@ add_action('acf/include_field_types', function (): void {
                 <div class="sp-archive-builder-card__manual" <?php echo $value['source_mode'] === 'manual' ? '' : 'hidden'; ?>>
                     <div class="sp-archive-builder-card__manual-header">
                         <strong><?php esc_html_e('Selected posts', 'acf'); ?></strong>
-                        <span data-archive-grid-only><?php esc_html_e('Pagination and filters are applied only to this selection. Drag posts to set their display order.', 'acf'); ?></span>
-                        <?php if ($editor_enabled && !empty($field['allow_slider'])) : ?>
-                            <span data-archive-slider-only><?= esc_html__('Drag posts to set the slide order. All selected posts matching the block criteria are included.', 'acf') ?></span>
-                        <?php endif; ?>
+                        <span><?php esc_html_e('Pagination and filters are applied only to this selection. Drag posts to set their display order.', 'acf'); ?></span>
                     </div>
                     <?php
                     $smart_relationship = function_exists('acf_get_field_type')

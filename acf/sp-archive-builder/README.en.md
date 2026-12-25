@@ -575,7 +575,3 @@ The `sp_archive_query_args` filter receives the final WordPress query arguments 
 ## Category pages in relationship facets
 
 A server-defined relationship filter may opt into `taxonomies => ['topic']` and `related_post_type => 'portfolio'`. These taxonomies must belong to the source `post_type`. Category options use distinct `term:<taxonomy>:<id>` URL values and resolve direct native object/term assignments, narrowed to `related_post_type` when configured. Existing post slugs and legacy numeric post IDs keep their meaning; category IDs are never interpreted as post IDs. OR/AND facet behavior, manual ordering, SQL paging and unknown-value restrictions are unchanged. Pair metadata from the mixed Post Relationships editor carries these options into editor discovery; applications using explicit aliases should include them in their server-side definitions.
-
-### Optional slider
-
-Set `allow_slider` to `1` on an `editor_config` field when the theme provides a slider template. Grid remains the default. When `($archive['display_mode'] ?? 'grid') === 'slider'`, use `new WP_Query(sp_archive_slider_query_args($archive))` with the **formatted** field value. Render the results in the theme carousel and skip archive setup, filters and pagination. Manual and Related include the full published selection in order. All posts uses Number of posts as the total limit. Term scope applies in both modes. Switching back to Grid restores the grid controls.
