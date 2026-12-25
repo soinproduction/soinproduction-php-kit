@@ -2323,13 +2323,14 @@ add_action('acf/include_field_types', function (): void {
             $value = sp_archive_builder_normalize($field['value'] ?? []);
             $name  = $field['name'];
             $editor_enabled = !empty($field['editor_config']);
-            $related_types = [];
+            $related_fields = [];
             if ($editor_enabled) {
                 $owner_id = acf_get_form_data('post_id') ?: null;
                 $value = sp_archive_editor_config($field['value'] ?? [], $field, $owner_id);
-                $related_types = array_keys(array_intersect_key(sp_archive_editor_related_fields($field, $owner_id), sp_archive_editor_post_types($field)));
+                $related_fields = array_intersect_key(sp_archive_editor_related_fields($field, $owner_id), sp_archive_editor_post_types($field));
             }
 
+            $related_types = array_keys($related_fields);
             $per_page_choices = self::per_page_choices($field);
             $post_type = $editor_enabled ? $value['post_type'] : ($field['post_type'] ?? 'post');
             $choices = sp_archive_builder_post_type_choices();
@@ -2337,8 +2338,8 @@ add_action('acf/include_field_types', function (): void {
             ?>
             <div class="sp-archive-builder-card<?= $editor_enabled ? ' sp-archive-builder-card--editor' : '' ?>">
                 <div class="sp-archive-builder-card__header">
-                    <span class="dashicons dashicons-layout" style="color: #2271b1; font-size: 18px; margin-right: 6px;"></span>
-                    <strong><?php printf(esc_html__('Archive Settings (%s)', 'acf'), $editor_enabled ? '<span data-archive-type-label>' . esc_html($post_type_label) . '</span>' : esc_html($post_type_label)); ?></strong>
+                    <span class="dashicons dashicons-layout" aria-hidden="true"></span>
+                    <strong><?= $editor_enabled ? esc_html__('Archive settings', 'acf') : sprintf(esc_html__('Archive Settings (%s)', 'acf'), esc_html($post_type_label)) ?></strong>
                 </div>
 
                 <?php if ($editor_enabled) { sp_archive_editor_render($field, $value, 'before'); } ?>
@@ -2413,6 +2414,24 @@ add_action('acf/include_field_types', function (): void {
                     </div>
 
                 </div>
+
+                <?php if ($related_fields) : ?>
+                    <details class="sp-archive-editor__related" open hidden
+                             data-related-fields="<?= esc_attr(wp_json_encode($related_fields)) ?>"
+                             data-empty="<?= esc_attr__('No posts linked. Add posts in Relations.', 'acf') ?>"
+                             data-unavailable="<?= esc_attr__('The relationship field is unavailable in this editor.', 'acf') ?>"
+                             data-help="<?= esc_attr__('Edit the list and its order in Relations.', 'acf') ?>"
+                             data-single="<?= esc_attr__('%d post', 'acf') ?>"
+                             data-plural="<?= esc_attr__('%d posts', 'acf') ?>">
+                        <summary>
+                            <span class="dashicons dashicons-admin-links" aria-hidden="true"></span>
+                            <span><strong><?= esc_html__('Relations', 'acf') ?> → <span data-archive-type-label></span></strong>
+                                <small data-related-help></small></span>
+                            <span data-related-count aria-live="polite"></span>
+                        </summary>
+                        <ol></ol>
+                    </details>
+                <?php endif; ?>
 
                 <div class="sp-archive-builder-card__manual" <?php echo $value['source_mode'] === 'manual' ? '' : 'hidden'; ?>>
                     <div class="sp-archive-builder-card__manual-header">

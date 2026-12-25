@@ -15,6 +15,50 @@
             if (panel.__motion === motion) { panel.hidden = !open; panel.style.overflow = ''; panel.__motion = null; }
         },function () {});
     }
+    // Read the current ACF selection, including unsaved changes. No duplicate inputs.
+    function refreshRelated(card) {
+        var panel = card.querySelector('[data-related-fields]');
+        if (!panel || card.closest('.acf-clone')) return;
+        var type = card.querySelector('[data-archive-editor-type]').value;
+        var name = JSON.parse(panel.dataset.relatedFields)[type];
+        panel.hidden = !name || !card.querySelector('input[name$="[source_mode]"][value="related"]:checked');
+        if (panel.hidden) return;
+
+        var form = card.closest('form') || document;
+        var field = Array.from(form.querySelectorAll('.acf-field[data-type="relationship"], .acf-field[data-type="sp_relationship_targets"]')).find(function (el) {
+            if (el.closest('.acf-clone, .sp-archive-builder-card')) return false;
+            return (el.dataset.type === 'relationship' && el.dataset.name === name) ||
+                (el.dataset.type === 'sp_relationship_targets' && el.dataset.name === name + '__targets');
+        });
+        panel.__relatedField = field;
+        var values = field && field.querySelector('.acf-relationship .values-list');
+        var list = panel.querySelector('ol');
+        var items = new Map();
+        if (values) {
+            values.querySelectorAll('.acf-rel-item[data-id]').forEach(function (item) {
+                // The mixed picker also holds taxonomy tokens, which are not posts.
+                if (/^[1-9]\d*$/.test(item.dataset.id)) items.set(item.dataset.id, item.textContent.trim());
+            });
+        }
+        list.replaceChildren();
+        items.forEach(function (title) {
+            var row = document.createElement('li');
+            row.textContent = title;
+            list.append(row);
+        });
+        list.hidden = !items.size;
+        panel.querySelector('[data-related-help]').textContent = !values ? panel.dataset.unavailable :
+            (items.size ? panel.dataset.help : panel.dataset.empty);
+        panel.querySelector('[data-related-count]').textContent = values ?
+            (items.size === 1 ? panel.dataset.single : panel.dataset.plural).replace('%d', items.size) : '';
+    }
+    $(document).on('change', '.acf-relationship input[type="hidden"]', function () {
+        var form = this.closest('form') || document;
+        var changed = this.closest('.acf-field');
+        form.querySelectorAll('[data-related-fields]:not([hidden])').forEach(function (panel) {
+            if (panel.__relatedField === changed) refreshRelated(panel.closest('.sp-archive-builder-card'));
+        });
+    });
     function initialize(card) {
         if (card.closest('.acf-clone')) return;
         var root = card.querySelector('[data-sp-archive-editor]');
@@ -187,8 +231,10 @@
                 var active = panel.dataset.archiveManualType === current; panel.hidden = !active; panel.querySelectorAll('[name]').forEach(function (input) { input.disabled = !active; });
             });
             card.querySelectorAll('[data-archive-type-label]').forEach(function (label) { label.textContent = typeInput.selectedOptions[0].text; });
+            refreshRelated(card);
             refresh();
         }
+        $(card).on('change', 'input[name$="[source_mode]"]', function () { refreshRelated(card); });
         typeInput.addEventListener('change', function () { rowsByType[current] = readRows(); scopeByType[current] = readScope(); current = typeInput.value; render(); });
         settings.addEventListener('input', refresh); settings.addEventListener('change', refresh);
         if ($.fn.sortable) $(list).sortable({items:'> .sp-archive-editor__row.is-active', handle:'.sp-archive-editor__drag', axis:'y', placeholder:'sp-archive-editor__placeholder', revert:reduceMotion() ? false : 120, forcePlaceholderSize:true, start:function () { $(list).sortable('option','revert',reduceMotion() ? false : 120); }, update:function () { refresh(); announce('Filter order updated.'); }});
