@@ -259,3 +259,14 @@
 .sp-archive-field-catalog__choices input { margin: 0; }
 
 .sp-archive-field-settings [hidden], [data-archive-field-catalog] [hidden], .acf-field-setting-editor_filter_sources[hidden], .acf-field-setting-allowed_post_types[hidden] { display: none !important; }
+
+/* Hide grid settings without disabling their inputs, so switching back is lossless. */
+.sp-archive-builder-card--editor .sp-archive-builder-card__header:has(.sp-archive-editor__mode) { flex-wrap: wrap; row-gap: 12px; }
+.sp-archive-editor__mode { margin-inline-start: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-weight: 600; }
+.sp-archive-editor__mode .sp-archive-builder-card__segmented { width: 160px; max-width: 100%; }
+.sp-archive-editor__mode input:focus-visible + span { outline: 2px solid var(--archive-accent); }
+.sp-archive-builder-card--editor:not(:has(.sp-archive-editor__mode input[value="slider"]:checked)) [data-archive-slider-only],
+.sp-archive-builder-card--editor:has(.sp-archive-editor__mode input[value="slider"]:checked) :is(
+ [data-archive-grid-only], .sp-archive-builder-card__field:has([name$="[pagination_type]"])
+),
+.sp-archive-builder-card--editor:has(.sp-archive-editor__mode input[value="slider"]:checked):has([name$="[source_mode]"]:checked:not([value="all"])) .sp-archive-builder-card__field:has([name$="[per_page]"]) { display: none !important; }

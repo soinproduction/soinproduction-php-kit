@@ -90,6 +90,11 @@ function sp_archive_editor_config($value, array $field, $post_id = null, bool $r
     $configured = !empty($value['editor_configured']);
     if ($configured && !array_key_exists('term_scope', $value)) { $value['term_scope'] = []; }
     $config = sp_archive_builder_normalize(array_merge(array_intersect_key($field, sp_archive_builder_defaults()), $value, ['post_type' => $post_type]));
+    // Presentation is opt-in. Keep the existing stored shape for grids.
+    unset($config['allow_slider'], $config['display_mode']);
+    if (!empty($field['allow_slider']) && ($value['display_mode'] ?? null) === 'slider') {
+        $config['display_mode'] = 'slider';
+    }
     $sources = sp_archive_editor_sources($field, $post_type);
     $rows = [];
     if ($configured) {
@@ -161,7 +166,7 @@ function sp_archive_editor_stored_value(array $config): array
 {
     return array_intersect_key($config, array_flip([
         'editor_configured', 'post_type', 'editor_filters', 'term_scope', 'search_enabled',
-        'source_mode', 'manual_posts', 'per_page', 'pagination_type', 'order_mode',
+        'source_mode', 'manual_posts', 'per_page', 'pagination_type', 'order_mode', 'display_mode',
     ]));
 }
 
@@ -216,7 +221,7 @@ function sp_archive_editor_render(array $field, array $value, string $position):
             <p class="description"><?= esc_html__('Choose categories or tags to limit which posts appear. Leave everything unchecked to show all. Visitors cannot change this selection.', 'acf') ?></p>
             <div data-archive-editor-scope></div>
         </div>
-        <div class="sp-archive-editor__block">
+        <div class="sp-archive-editor__block" data-archive-grid-only>
             <h4><?= esc_html__('Visitor filters', 'acf') ?></h4>
             <p class="description"><?= esc_html__('Switch on the filters visitors can use. Drag enabled rows or use the arrows to change their order.', 'acf') ?></p>
             <input type="hidden" name="<?= esc_attr($name) ?>[editor_filters]" value="">
@@ -229,7 +234,7 @@ function sp_archive_editor_render(array $field, array $value, string $position):
             <span class="screen-reader-text" aria-live="polite" data-archive-editor-status></span>
         </div>
         </div>
-        <div class="sp-archive-editor__block sp-archive-editor__options">
+        <div class="sp-archive-editor__block sp-archive-editor__options" data-archive-grid-only>
             <input type="hidden" name="<?= esc_attr($name) ?>[search_enabled]" value="0">
             <label><input type="checkbox" name="<?= esc_attr($name) ?>[search_enabled]" value="1" <?= checked(!empty($value['search_enabled']), true, false) ?>> <?= esc_html__('Show search', 'acf') ?></label>
         </div>

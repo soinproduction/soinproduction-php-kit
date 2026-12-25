@@ -110,3 +110,7 @@ sp_archive_setup($archive, 'php/cards/testimonial-card', [
 ## Category pages in relationship facets
 
 A server-defined relationship filter may opt into `taxonomies => ['topic']` and `related_post_type => 'portfolio'`. These taxonomies must belong to the source `post_type`. Category options use distinct `term:<taxonomy>:<id>` URL values and resolve direct native object/term assignments, narrowed to `related_post_type` when configured. Existing post slugs and legacy numeric post IDs keep their meaning; category IDs are never interpreted as post IDs. OR/AND facet behavior, manual ordering, SQL paging and unknown-value restrictions are unchanged. Pair metadata from the mixed Post Relationships editor carries these options into editor discovery; applications using explicit aliases should include them in their server-side definitions.
+
+### Слайдер
+
+Если в теме есть шаблон слайдера, включите `allow_slider = 1` у поля с `editor_config`. По умолчанию работает Grid. При `($archive['display_mode'] ?? 'grid') === 'slider'` передайте **форматированное** значение поля в `new WP_Query(sp_archive_slider_query_args($archive))`. Выведите карточки в слайдере темы без инициализации архива, фильтров и пагинации. Manual и Related сохраняют порядок всех опубликованных записей подборки. В All posts поле Number of posts ограничивает общее количество. Ограничения по терминам действуют в обоих режимах. При возврате к Grid настройки сетки сохраняются.

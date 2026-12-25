@@ -62,7 +62,22 @@ $selection = ['post_type' => 'case_study', 'source_mode' => 'related', 'manual_p
 $stored = sp_archive_editor_stored_value(sp_archive_editor_config($selection, $field, 7));
 $resolve = static fn($id, $settings) => sp_archive_editor_config($stored, $settings, $id, true);
 $related = sp_archive_builder_query_args($resolve(7, $field), [], 2);
+$sliderField = ['allow_slider' => 1] + $field;
+$slideInput = ['display_mode' => 'slider'] + $selection;
+$slides = sp_archive_editor_stored_value(sp_archive_editor_config($slideInput, $sliderField, 7));
+$slideQuery = sp_archive_slider_query_args(sp_archive_editor_config($slides, $sliderField, 7, true));
 $checks = [
+    'slider requires field support' => sp_archive_editor_stored_value(sp_archive_editor_config($slideInput, $field, 7)) === $stored,
+    'grid restores previous settings' => sp_archive_editor_stored_value(sp_archive_editor_config(['display_mode' => 'grid'] + $slides, $sliderField, 7)) === $stored,
+    'slider preserves grid and manual settings' => ($slides['display_mode'] ?? '') === 'slider' && array_diff_key($slides, ['display_mode' => true]) === $stored,
+    'invalid mode falls back to grid' => !isset(sp_archive_editor_config(['display_mode' => 'invalid'], $sliderField, 7)['display_mode']),
+    'slider follows current language' => $slideQuery['lang'] === 'uk',
+    'manual slider uses picker order' => sp_archive_slider_query_args(['source_mode' => 'manual', 'manual_posts' => ['ids' => [34, 12]]])['post__in'] === [34, 12],
+    'slider uses live ordered selection' => $slideQuery['post__in'] === [34, 12] && $slideQuery['orderby'] === 'post__in',
+    'slider includes all picks without paging' => $slideQuery['posts_per_page'] === -1 && $slideQuery['no_found_rows'],
+    'raw related slider fails closed' => sp_archive_slider_query_args($slides)['post__in'] === [0],
+    'empty slider stays empty' => sp_archive_slider_query_args($resolve(8, $field))['post__in'] === [0],
+    'all posts slider respects limit' => sp_archive_slider_query_args(['per_page' => 3])['posts_per_page'] === 3,
     'unformatted related input stays empty' => sp_archive_builder_query_args($stored)['post__in'] === [0],
     'related retains manual picks on save' => $stored['source_mode'] === 'related' && $stored['manual_posts']['ids'] === [56],
     'related retains presentation settings' => $stored['pagination_type'] === 'load_more' && $stored['order_mode'] === 'oldest',
